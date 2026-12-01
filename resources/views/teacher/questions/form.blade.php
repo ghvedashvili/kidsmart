@@ -28,6 +28,16 @@
     .tqf-ta.sm { min-height: 60px; font-size: 14px; }
     .tqf-ans { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .tqf-ans .tqf-in { width: 160px; font-weight: 800; }
+    .tqf-lblrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    .tqf-lblrow .tqf-lbl { margin: 0; }
+    .tqf-addtopic { border: 0; background: #FFF3EA; color: #C24A0A; font-family: inherit; font-weight: 800; font-size: 12px; border-radius: 99px; padding: 2px 9px; cursor: pointer; }
+    .tqf-addtopic:hover, .tqf-addtopic[aria-expanded="true"] { background: #FFE3CC; }
+    .tqf-newtopic { margin-top: 10px; padding: 12px; border-radius: 14px; background: #FFF9F4; border: 1.5px dashed #FFC49A; }
+    .tqf-newtopic[hidden] { display: none; }
+    .tqf-newtopic-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tqf-newtopic-row .tqf-in { flex: 1 1 220px; }
+    .tqf-newtopic-msg { font-size: 13px; font-weight: 700; margin-top: 6px; min-height: 0; }
+    .tqf-newtopic-msg.err { color: #A12626; } .tqf-newtopic-msg.ok { color: #14612F; }
     .tqf-row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 760px) { .tqf-row4 { grid-template-columns: 1fr 1fr; } }
     .tqf-seg { display: inline-flex; background: #F4F2EE; border-radius: 12px; padding: 3px; gap: 3px; flex-wrap: wrap; }
@@ -179,7 +189,10 @@
                             </select>
                         </div>
                         <div>
-                            <label class="tqf-lbl" for="tqTopic">თემა</label>
+                            <div class="tqf-lblrow">
+                                <label class="tqf-lbl" for="tqTopic">თემა</label>
+                                <button type="button" class="tqf-addtopic" id="tqTopicAdd" aria-expanded="false" aria-controls="tqNewTopic"><i class="bi bi-plus-lg"></i> ახალი</button>
+                            </div>
                             <select id="tqTopic" name="topic_id" class="tqf-sel" required data-selected="{{ $__topicId }}"></select>
                         </div>
                         <div>
@@ -192,6 +205,15 @@
                                 @foreach($themes as $__th)<option value="{{ $__th->id }}" @selected(old('theme_id', $question->theme_id ?? $defaultThemeId) == $__th->id)>{{ $__th->icon }} {{ $__th->name }}</option>@endforeach
                             </select>
                         </div>
+                    </div>
+                    <div class="tqf-newtopic" id="tqNewTopic" hidden>
+                        <label class="tqf-lbl" for="tqNewTopicName">ახალი თემა — <span id="tqNewTopicGrade"></span></label>
+                        <div class="tqf-newtopic-row">
+                            <input id="tqNewTopicName" class="tqf-in" maxlength="100" placeholder="მაგ.: წილადების შედარება" autocomplete="off">
+                            <button type="button" class="tq-btn tq-btn-main tq-btn-sm" id="tqNewTopicSave"><i class="bi bi-check-lg"></i> დამატება</button>
+                            <button type="button" class="tq-btn tq-btn-ghost tq-btn-sm" id="tqNewTopicCancel">გაუქმება</button>
+                        </div>
+                        <div class="tqf-newtopic-msg" id="tqNewTopicMsg" role="status"></div>
                     </div>
                     <label class="tqf-check"><input type="checkbox" name="is_olympiad" value="1" @checked(old('is_olympiad', $question->is_olympiad))> ოლიმპიადის კითხვაა</label>
                 </section>
@@ -251,8 +273,47 @@
         for (var i = 1; i <= g.max; i++) h += '<option value="' + i + '"' + (String(i) === String(lv) ? ' selected' : '') + '>' + i + ' · ' + names[i] + '</option>';
         levelSel.innerHTML = h;
     }
-    gradeSel.addEventListener('change', function () { fillGrade(false); });
+    gradeSel.addEventListener('change', function () { fillGrade(false); ntGrade(); });
     fillGrade(true);
+
+    // ── ახალი თემის დამატება (თუ საჭირო თემა სიაში არ არის) ──
+    var ntBtn = document.getElementById('tqTopicAdd'), ntBox = document.getElementById('tqNewTopic'), ntName = document.getElementById('tqNewTopicName'),
+        ntSave = document.getElementById('tqNewTopicSave'), ntMsg = document.getElementById('tqNewTopicMsg');
+    function ntGrade() { document.getElementById('tqNewTopicGrade').textContent = gradeSel.options[gradeSel.selectedIndex] ? gradeSel.options[gradeSel.selectedIndex].text : ''; }
+    function ntMsgSet(t, cls) { ntMsg.textContent = t || ''; ntMsg.className = 'tqf-newtopic-msg' + (cls ? ' ' + cls : ''); }
+    function ntToggle(open) {
+        ntBox.hidden = !open; ntBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { ntGrade(); ntMsgSet(''); ntName.focus(); }
+    }
+    ntBtn.addEventListener('click', function () { ntToggle(ntBox.hidden); });
+    document.getElementById('tqNewTopicCancel').addEventListener('click', function () { ntName.value = ''; ntToggle(false); });
+    ntName.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ntAdd(); } });
+    ntSave.addEventListener('click', ntAdd);
+    function ntAdd() {
+        var name = ntName.value.trim();
+        if (name.length < 2) { ntMsgSet('ჩაწერე თემის სახელი.', 'err'); ntName.focus(); return; }
+        ntSave.disabled = true; ntMsgSet('ემატება…');
+        fetch(@json(route('teacher.topics.store')), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value },
+            body: JSON.stringify({ grade_id: gradeSel.value, name: name })
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); }).then(function (res) {
+            ntSave.disabled = false;
+            if (!res.ok) {
+                var errs = res.d && res.d.errors ? Object.values(res.d.errors)[0][0] : (res.d && res.d.message) || 'ვერ დაემატა, სცადე თავიდან.';
+                ntMsgSet(errs, 'err'); return;
+            }
+            var g = GRADES[gradeSel.value];
+            if (g && !g.topics.some(function (t) { return String(t.id) === String(res.d.id); })) g.topics.push({ id: res.d.id, name: res.d.name });
+            fillGrade(false);
+            topicSel.value = String(res.d.id);
+            topicSel.dispatchEvent(new Event('change', { bubbles: true }));
+            ntName.value = '';
+            ntToggle(false);
+            ntMsgSet('');
+            if (window.ksToast) ksToast(res.d.existed ? 'ასეთი თემა უკვე იყო — არჩეულია' : 'თემა „' + res.d.name + '“ დაემატა');
+        }).catch(function () { ntSave.disabled = false; ntMsgSet('კავშირის შეცდომა — სცადე თავიდან.', 'err'); });
+    }
 
     // ── ასარჩევი / ჩასაწერი ──
     var wrongBox = document.getElementById('tqWrongBox');

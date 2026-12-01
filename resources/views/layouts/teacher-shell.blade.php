@@ -63,11 +63,16 @@
         @yield('content')
     </main>
 
-    <div class="ks-ptabs" role="navigation" aria-label="მასწავლებლის მენიუ">
-        <a href="{{ route('teacher.questions.create') }}" class="{{ request()->routeIs('teacher.questions.create') ? 'on' : '' }}"><i class="bi bi-plus-circle"></i>ახალი</a>
-        <a href="{{ route('teacher.questions.index', ['tab' => 'rejected']) }}" class="{{ $__tTab === 'rejected' ? 'on' : '' }}"><i class="bi bi-arrow-return-left"></i>შესასწორებელი @if($__tCounts['rejected'] ?? 0)<span class="ks-pnav-badge">{{ $__tCounts['rejected'] }}</span>@endif</a>
-        <a href="{{ route('teacher.questions.index', ['tab' => 'pending']) }}" class="{{ $__tTab === 'pending' ? 'on' : '' }}"><i class="bi bi-hourglass-split"></i>განხილვაზე</a>
-        <a href="{{ route('teacher.questions.index', ['tab' => 'approved']) }}" class="{{ $__tTab === 'approved' ? 'on' : '' }}"><i class="bi bi-check2-circle"></i>დადასტურებული</a>
-        <a href="{{ route('teacher.bank.index') }}" class="{{ $__bView ? 'on' : '' }}"><i class="bi bi-collection"></i>ბანკი</a>
+    {{-- მობილურის ტაბები: მოკლე სახელები; თუ მაინც არ ეტევა — წერტილებით მთავრდება და მეზობელს არ ფარავს --}}
+    <style>
+        .ks-ptabs.tq-ptabs a { min-width: 0; padding-left: 2px; padding-right: 2px; }
+        .ks-ptabs.tq-ptabs a > span:not(.ks-pnav-badge) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+    <div class="ks-ptabs tq-ptabs" role="navigation" aria-label="მასწავლებლის მენიუ">
+        <a href="{{ route('teacher.questions.create') }}" class="{{ request()->routeIs('teacher.questions.create') ? 'on' : '' }}" title="ახალი კითხვა"><i class="bi bi-plus-circle"></i><span>ახალი</span></a>
+        <a href="{{ route('teacher.questions.index', ['tab' => 'rejected']) }}" class="{{ $__tTab === 'rejected' ? 'on' : '' }}" title="შესასწორებელი"><i class="bi bi-arrow-return-left"></i><span>შესწორება</span>@if($__tCounts['rejected'] ?? 0)<span class="ks-pnav-badge">{{ $__tCounts['rejected'] }}</span>@endif</a>
+        <a href="{{ route('teacher.questions.index', ['tab' => 'pending']) }}" class="{{ $__tTab === 'pending' ? 'on' : '' }}" title="განხილვაზე"><i class="bi bi-hourglass-split"></i><span>განხილვა</span></a>
+        <a href="{{ route('teacher.questions.index', ['tab' => 'approved']) }}" class="{{ $__tTab === 'approved' ? 'on' : '' }}" title="დადასტურებული"><i class="bi bi-check2-circle"></i><span>დადასტ.</span></a>
+        <a href="{{ route('teacher.bank.index') }}" class="{{ $__bView ? 'on' : '' }}" title="კითხვების ბანკი"><i class="bi bi-collection"></i><span>ბანკი</span></a>
     </div>
 </div>

@@ -36,6 +36,7 @@
     .q-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     .q-tag { font-size: .74rem; font-weight: 700; color: #6B625A; background: #F1EFEB; border-radius: 999px; padding: 3px 10px; }
     .q-tag.muted { color: #8A8078; background: #F8F4EF; }
+    .q-tag.qid { color: #fff; background: #4F473F; font-variant-numeric: tabular-nums; user-select: all; }
     .q-tag.theme { color: #C24A0A; background: #FFF3EA; }
     .q-tag.oly { color: #8A5A00; background: #FFF1C9; }
     .q-seq { width: 46px; height: 30px; background: #F7F6F3; border: 1.5px solid #E6E2DC; border-radius: 8px; color: #C24A0A; font-family: inherit; font-weight: 800; font-size: .78rem; padding: 2px 4px; text-align: center; outline: none; }
@@ -194,7 +195,7 @@
     </div>
 
     <form method="GET" class="filters" id="filterForm">
-        <input type="text" name="search" class="fc" placeholder="🔍 ძებნა — ტექსტში, სათაურში, ფორმულაში..."
+        <input type="text" name="search" class="fc" placeholder="🔍 ძებნა — ტექსტი, ფორმულა ან ID (#123)..."
             value="{{ $filters['search'] ?? '' }}" style="min-width:220px;">
         <select name="grade_id" class="fc" id="gradeFilter" onchange="onGradeChange(this.value)">
             <option value="">ყველა კლასი</option>

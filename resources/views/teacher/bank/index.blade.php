@@ -29,6 +29,15 @@
     .tb-text { font-size: 15px; line-height: 1.5; color: #2B2622; white-space: pre-line; }
     .tb-ans { font-size: 13px; color: #6B625A; margin-top: 4px; }
     .tb-go { color: #C24A0A; font-weight: 800; font-size: 14px; white-space: nowrap; }
+    .tb-item { display: flex; align-items: stretch; gap: 8px; }
+    .tb-item > .tb-row { flex: 1 1 auto; min-width: 0; }
+    .tb-chk { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 40px; border-radius: 14px; background: #fff; border: 1.5px solid #ECE9E4; cursor: pointer; }
+    .tb-chk:has(input:checked) { background: #FFF3EA; border-color: #E2590F; }
+    .tb-chk input, .tb-pdf-all input { width: 20px; height: 20px; accent-color: #E2590F; cursor: pointer; }
+    .tb-pdf { position: sticky; bottom: 12px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 16px; background: #fff; border: 1.5px solid #ECE9E4; box-shadow: 0 8px 24px rgba(43,38,34,.12); }
+    .tb-pdf-all { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; color: #4F473F; cursor: pointer; }
+    .tb-pdf-n { font-size: 13px; color: #6B625A; font-weight: 700; margin-right: auto; }
+    @media (max-width: 760px) { .tb-pdf { bottom: calc(78px + env(safe-area-inset-bottom)); } .tb-chk { width: 36px; } }
     .tb-empty { text-align: center; padding: 40px 16px; color: #6B625A; }
     .tb-empty i { font-size: 38px; color: #FFC49A; }
 </style>
@@ -74,7 +83,7 @@
         </div>
         <div>
             <label for="tbSearch">ძებნა</label>
-            <input id="tbSearch" type="search" name="search" value="{{ $f['search'] ?? '' }}" placeholder="სიტყვა კითხვიდან">
+            <input id="tbSearch" type="search" name="search" value="{{ $f['search'] ?? '' }}" placeholder="სიტყვა ან ID (#123)">
         </div>
         <button type="submit" class="tq-btn tq-btn-main tq-btn-sm" style="height:42px;"><i class="bi bi-search"></i> ძებნა</button>
     </form>
@@ -86,15 +95,29 @@
         </div>
     @else
     <div style="font-size:13px;color:#6B625A;">სულ {{ $questions->total() }} კითხვა</div>
+    @if($view === 'all')
+    {{-- მონიშნული კითხვები → PDF (ბეჭდვისთვის) ახალ ჩანართში --}}
+    <form method="POST" action="{{ route('teacher.bank.pdf') }}" target="_blank" id="tbPdfForm">
+        @csrf
+        @foreach(['grade_id', 'topic_id', 'difficulty', 'search'] as $__fk)
+            @if(!empty($f[$__fk]))<input type="hidden" name="{{ $__fk }}" value="{{ $f[$__fk] }}">@endif
+        @endforeach
+    </form>
+    @endif
     <div class="tb-list">
         @foreach($questions as $__q)
         @php
             $__p = $preview[$__q->id] ?? ['text' => $__q->template_text, 'answer' => null, 'special' => null];
             $__flag = $__q->review_status === \App\Models\QuestionTemplate::REVIEW_FLAGGED;
         @endphp
+        <div class="tb-item">
+        @if($view === 'all' && !$__flag)
+        <label class="tb-chk" title="მონიშვნა PDF-ისთვის"><input type="checkbox" form="tbPdfForm" name="ids[]" value="{{ $__q->id }}" class="tb-cb" aria-label="მონიშვნა PDF-ისთვის"></label>
+        @endif
         <a href="{{ route('teacher.bank.show', $__q) }}" class="tq-card tb-row {{ $__flag ? 'off' : '' }}">
             <div>
                 <div class="tb-top">
+                    <span class="tq-pill id" title="კითხვის ID">#{{ $__q->id }}</span>
                     <span class="tq-pill o">{{ $__q->topic?->grade?->name }} · {{ $__q->topic?->name }}</span>
                     <span class="tq-pill">{{ $__q->is_olympiad ? 'ოლიმპიადა' : 'დონე ' . $__q->difficulty }}</span>
                     @if($__q->theme)<span class="tq-pill">{{ $__q->theme->name }}</span>@endif
@@ -111,8 +134,17 @@
             </div>
             <span class="tb-go">ნახვა <i class="bi bi-chevron-right"></i></span>
         </a>
+        </div>
         @endforeach
     </div>
+    @if($view === 'all')
+    <div class="tb-pdf" role="region" aria-label="PDF-ში გადატანა">
+        <label class="tb-pdf-all"><input type="checkbox" id="tbAll"> ყველა ამ გვერდზე</label>
+        <span class="tb-pdf-n" id="tbN">მონიშნულია 0</span>
+        <button type="submit" form="tbPdfForm" class="tq-btn tq-btn-main tq-btn-sm" id="tbPdfSel" disabled><i class="bi bi-file-earmark-pdf"></i> მონიშნულები PDF-ში</button>
+        <button type="submit" form="tbPdfForm" name="all" value="1" class="tq-btn tq-btn-ghost tq-btn-sm" title="ყველა კითხვა, რაც ამ ფილტრს ემთხვევა — ყველა გვერდიდან"><i class="bi bi-files"></i> ყველა ({{ min($questions->total(), \App\Http\Controllers\Admin\QuestionTemplateController::PDF_MAX) }}) PDF-ში</button>
+    </div>
+    @endif
     @if($questions->hasPages())<div>{{ $questions->links('admin.pagination') }}</div>@endif
     @endif
 </div>
@@ -133,5 +165,23 @@ function tbTopics() {
     sel.dataset.sel = '';
 }
 tbTopics();
+
+// PDF: მონიშვნა
+(function () {
+    const all = document.getElementById('tbAll');
+    if (!all) return;
+    const cbs = Array.from(document.querySelectorAll('.tb-cb'));
+    const n = document.getElementById('tbN'), btn = document.getElementById('tbPdfSel');
+    function sync() {
+        const k = cbs.filter(c => c.checked).length;
+        n.textContent = 'მონიშნულია ' + k;
+        btn.disabled = k === 0;
+        all.checked = k > 0 && k === cbs.length;
+        all.indeterminate = k > 0 && k < cbs.length;
+    }
+    all.addEventListener('change', () => { cbs.forEach(c => { c.checked = all.checked; }); sync(); });
+    cbs.forEach(c => c.addEventListener('change', sync));
+    sync();
+})();
 </script>
 @endsection

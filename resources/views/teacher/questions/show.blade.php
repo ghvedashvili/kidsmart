@@ -17,7 +17,7 @@
     <div class="tq-head">
         <div>
             <h1>{{ $question->title ?: 'კითხვა' }}</h1>
-            <p><span class="tq-pill {{ $__st[1] }}">{{ $__st[0] }}</span> · {{ $question->topic?->grade?->name }} · {{ $question->topic?->name }} · დონე {{ $question->difficulty }}</p>
+            <p><span class="tq-pill id" title="კითხვის ID">ID #{{ $question->id }}</span> <span class="tq-pill {{ $__st[1] }}">{{ $__st[0] }}</span> · {{ $question->topic?->grade?->name }} · {{ $question->topic?->name }} · დონე {{ $question->difficulty }}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a href="{{ route('teacher.questions.index', ['tab' => $question->review_status]) }}" class="tq-btn tq-btn-ghost">← უკან</a>

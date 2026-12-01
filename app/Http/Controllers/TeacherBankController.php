@@ -41,17 +41,7 @@ class TeacherBankController extends Controller
         };
         $query->with(['topic.grade', 'theme', 'flagger:id,name']);
 
-        if (! empty($f['grade_id']))  $query->whereHas('topic', fn ($q) => $q->where('grade_id', $f['grade_id']));
-        if (! empty($f['topic_id']))  $query->where('question_templates.topic_id', $f['topic_id']);
-        if (($f['difficulty'] ?? '') === 'olympiad') {
-            $query->where('question_templates.is_olympiad', true);
-        } elseif (! empty($f['difficulty'])) {
-            $query->where('question_templates.difficulty', (int) $f['difficulty'])->where('question_templates.is_olympiad', false);
-        }
-        if (! empty($f['search'])) {
-            $s = $f['search'];
-            $query->where(fn ($q) => $q->where('question_templates.template_text', 'like', "%{$s}%")->orWhere('question_templates.title', 'like', "%{$s}%"));
-        }
+        $this->applyFilters($query, $f);
 
         if ($view === 'all') {
             $query->join('topics', 'topics.id', '=', 'question_templates.topic_id')
@@ -79,6 +69,39 @@ class TeacherBankController extends Controller
             ->with(['topics' => fn ($t) => $t->where('is_active', true)->orderBy('sequence')])->get();
 
         return view('teacher.bank.index', compact('questions', 'preview', 'counts', 'grades', 'view', 'f'));
+    }
+
+    /**
+     * მონიშნული კითხვები PDF-ში (ბეჭდვისთვის): ids[] — მონიშნულები, ან all=1 — ყველა, რაც ფილტრს ემთხვევა.
+     * მხოლოდ ბანკში ხილული (ბავშვებთან ჩართული) კითხვები; იგივე ხედი, რაც ადმინს აქვს.
+     */
+    public function pdf(Request $request)
+    {
+        $query = $this->bankScope(QuestionTemplate::query())->where(fn ($q) => $q->whereNull('question_templates.review_status')
+            ->orWhere('question_templates.review_status', '!=', QuestionTemplate::REVIEW_FLAGGED));
+
+        if ($request->boolean('all')) {
+            $this->applyFilters($query, $request->only('grade_id', 'topic_id', 'difficulty', 'search'));
+        } else {
+            $ids = $request->validate(['ids' => 'required|array|max:' . \App\Http\Controllers\Admin\QuestionTemplateController::PDF_MAX, 'ids.*' => 'integer'],
+                ['ids.required' => 'მონიშნე მინიმუმ ერთი კითხვა.'])['ids'];
+            $query->whereIn('question_templates.id', $ids);
+        }
+
+        $templates = $query->with('topic.grade', 'theme')
+            ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
+            ->orderBy('topics.grade_id')
+            ->orderByRaw('topics.sequence IS NULL, topics.sequence')
+            ->orderBy('topics.name')
+            ->orderBy('question_templates.is_olympiad')
+            ->orderBy('question_templates.difficulty')
+            ->orderBy('question_templates.id')
+            ->select('question_templates.*')
+            ->limit(\App\Http\Controllers\Admin\QuestionTemplateController::PDF_MAX)
+            ->get();
+        abort_if($templates->isEmpty(), 404, 'ამ ფილტრით კითხვა ვერ მოიძებნა.');
+
+        return view('admin.questions.pdf', ['questions' => \App\Http\Controllers\Admin\QuestionTemplateController::pdfRows($templates)]);
     }
 
     public function show(QuestionTemplate $question, TeacherQuestionBuilder $builder)
@@ -142,6 +165,30 @@ class TeacherBankController extends Controller
     }
 
     // ─────────────────────────── დამხმარეები ───────────────────────────
+
+    /** კლასი / თემა / დონე / ძებნა — სიასაც და PDF-საც ერთნაირად */
+    private function applyFilters(Builder $query, array $f): void
+    {
+        if (! empty($f['grade_id']))  $query->whereHas('topic', fn ($q) => $q->where('grade_id', $f['grade_id']));
+        if (! empty($f['topic_id']))  $query->where('question_templates.topic_id', $f['topic_id']);
+        if (($f['difficulty'] ?? '') === 'olympiad') {
+            $query->where('question_templates.is_olympiad', true);
+        } elseif (! empty($f['difficulty'])) {
+            $query->where('question_templates.difficulty', (int) $f['difficulty'])->where('question_templates.is_olympiad', false);
+        }
+        if (! empty($f['search'])) {
+            $s = trim((string) $f['search']);
+            // „#123“ — მხოლოდ ID; „123“ — ID ან ტექსტი
+            if (preg_match('/^#\s*(\d+)$/u', $s, $m)) {
+                $query->where('question_templates.id', (int) $m[1]);
+            } else {
+                $query->where(function ($q) use ($s) {
+                    if (ctype_digit($s)) $q->orWhere('question_templates.id', (int) $s);
+                    $q->orWhere('question_templates.template_text', 'like', "%{$s}%")->orWhere('question_templates.title', 'like', "%{$s}%");
+                });
+            }
+        }
+    }
 
     /** ბანკი: ბავშვებთან ჩართული კითხვები + შენიშვნიანი (გამორთული) კითხვები; სხვა მასწავლებლის განსახილველი — არა */
     private function bankScope(Builder $q): Builder

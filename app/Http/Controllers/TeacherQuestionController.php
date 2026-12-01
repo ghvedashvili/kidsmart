@@ -34,13 +34,30 @@ class TeacherQuestionController extends Controller
         $tab = $request->query('tab');
         if (! in_array($tab, self::TABS, true)) $tab = ($counts['rejected'] ?? 0) > 0 ? 'rejected' : 'pending';
 
-        $questions = QuestionTemplate::where('created_by', $uid)
-            ->where('review_status', $tab)
+        // ძებნა: „#123“ — მხოლოდ ID; „123“ — ID ან ტექსტი; სხვა — ტექსტი/სათაური
+        $search = trim((string) $request->query('search', ''));
+        $applySearch = function ($q) use ($search) {
+            if ($search === '') return $q;
+            if (preg_match('/^#\s*(\d+)$/u', $search, $m)) return $q->where('id', (int) $m[1]);
+            return $q->where(function ($w) use ($search) {
+                if (ctype_digit($search)) $w->orWhere('id', (int) $search);
+                $w->orWhere('template_text', 'like', "%{$search}%")->orWhere('title', 'like', "%{$search}%");
+            });
+        };
+
+        $questions = $applySearch(QuestionTemplate::where('created_by', $uid)->where('review_status', $tab))
             ->with(['topic.grade', 'reviewer:id,name'])
             ->orderByDesc($tab === 'pending' ? 'submitted_at' : 'reviewed_at')
             ->paginate(20)->withQueryString();
 
-        return view('teacher.questions.index', compact('questions', 'counts', 'tab'));
+        // ამ ჩანართში ვერ მოიძებნა — იქნებ სხვა ჩანართშია
+        $elsewhere = [];
+        if ($search !== '' && $questions->isEmpty()) {
+            $elsewhere = $applySearch(QuestionTemplate::where('created_by', $uid)->whereIn('review_status', array_diff(self::TABS, [$tab])))
+                ->selectRaw('review_status, count(*) c')->groupBy('review_status')->pluck('c', 'review_status')->all();
+        }
+
+        return view('teacher.questions.index', compact('questions', 'counts', 'tab', 'search', 'elsewhere'));
     }
 
     public function create()
@@ -107,6 +124,35 @@ class TeacherQuestionController extends Controller
     }
 
     /** ფორმის „ნახე როგორ დაინახავს ბავშვი“ — 3 ვარიანტი (JSON) */
+    /**
+     * მასწავლებელი ამატებს ახალ თემას კითხვის ფორმიდან (JSON).
+     * იგივე სახელის თემა ამ კლასში უკვე თუ არის — ახალს არ ვქმნით, არსებულს ვაბრუნებთ.
+     * ცარიელი თემა ბავშვს არაფერს აჩვენებს — კითხვები მაინც ადმინის დადასტურების შემდეგ ერთვება.
+     */
+    public function storeTopic(Request $request)
+    {
+        $data = $request->validate([
+            'grade_id' => 'required|integer|exists:grades,id',
+            'name'     => 'required|string|min:2|max:100',
+        ], [
+            'name.required' => 'ჩაწერე თემის სახელი.',
+            'name.min'      => 'თემის სახელი ძალიან მოკლეა.',
+            'name.max'      => 'თემის სახელი ძალიან გრძელია (მაქს. 100 სიმბოლო).',
+        ]);
+        $name = preg_replace('/\s+/u', ' ', trim($data['name']));
+        abort_unless(Grade::where('id', $data['grade_id'])->where('is_active', true)->exists(), 422, 'ეს კლასი გამორთულია.');
+
+        $topic = Topic::where('grade_id', $data['grade_id'])->get()
+            ->first(fn ($t) => mb_strtolower(trim($t->name)) === mb_strtolower($name));
+        $existed = (bool) $topic;
+        if ($topic && ! $topic->is_active) {
+            return response()->json(['message' => 'ასეთი თემა უკვე არსებობს, მაგრამ ადმინმა გამორთო. მიმართე ადმინს.'], 422);
+        }
+        $topic ??= Topic::create(['grade_id' => $data['grade_id'], 'name' => $name, 'is_active' => true]);
+
+        return response()->json(['id' => $topic->id, 'name' => $topic->name, 'existed' => $existed]);
+    }
+
     public function preview(Request $request, TeacherQuestionBuilder $builder)
     {
         [, $built] = $this->validateAndBuild($request, $builder, forPreview: true);

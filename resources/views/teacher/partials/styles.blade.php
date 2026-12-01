@@ -33,6 +33,7 @@
     .tq-kinput span { width: 150px; height: 56px; border-radius: 16px; border: 2.5px dashed #FFC49A; background: #FFF8F2; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; color: #C24A0A; }
     .tq-kmeta { font-size: 12px; color: #6B625A; margin-top: 10px; text-align: center; }
     .tq-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; background: #F1EFEB; color: #4F473F; }
+    .tq-pill.id { background: #4F473F; color: #fff; font-variant-numeric: tabular-nums; user-select: all; }
     .tq-pill.o { background: #FFF3EA; color: #C24A0A; } .tq-pill.g { background: #DFF5E3; color: #14612F; } .tq-pill.r { background: #FDE2E2; color: #A12626; } .tq-pill.y { background: #FFF1C2; color: #6B4A00; }
 </style>
 @endonce

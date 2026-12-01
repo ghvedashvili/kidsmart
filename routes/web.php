@@ -251,8 +251,11 @@ Route::middleware(['auth'])->prefix('teacher')->name('teacher.')->group(function
     Route::get('/questions/{question}/edit',    [\App\Http\Controllers\TeacherQuestionController::class, 'edit'])->name('questions.edit');
     Route::put('/questions/{question}',         [\App\Http\Controllers\TeacherQuestionController::class, 'update'])->name('questions.update');
     Route::delete('/questions/{question}',      [\App\Http\Controllers\TeacherQuestionController::class, 'destroy'])->name('questions.destroy');
+    // ახალი თემა კითხვის ფორმიდან (თუ საჭირო თემა ჯერ არ არსებობს)
+    Route::post('/topics',                      [\App\Http\Controllers\TeacherQuestionController::class, 'storeTopic'])->name('topics.store');
     // კითხვების ბანკი: ყველა კითხვის ნახვა ბავშვის თვალით + შეცდომის შეტყობინება (კითხვა ითიშება ადმინის გასწორებამდე)
     Route::get('/bank',                         [\App\Http\Controllers\TeacherBankController::class, 'index'])->name('bank.index');
+    Route::post('/bank/pdf',                    [\App\Http\Controllers\TeacherBankController::class, 'pdf'])->name('bank.pdf');
     Route::get('/bank/{question}',              [\App\Http\Controllers\TeacherBankController::class, 'show'])->name('bank.show');
     Route::post('/bank/{question}/flag',        [\App\Http\Controllers\TeacherBankController::class, 'flag'])->name('bank.flag');
     Route::post('/bank/{question}/comment',     [\App\Http\Controllers\TeacherBankController::class, 'comment'])->name('bank.comment');

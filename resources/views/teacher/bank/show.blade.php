@@ -27,6 +27,7 @@
         <div>
             <h1>{{ $question->title ?: 'კითხვა #' . $question->id }}</h1>
             <div class="tb-meta" style="margin-top:6px;">
+                <span class="tq-pill id" title="კითხვის ID">ID #{{ $question->id }}</span>
                 <span class="tq-pill o">{{ $question->topic?->grade?->name }}</span>
                 <span class="tq-pill o">{{ $question->topic?->name }}</span>
                 <span class="tq-pill">{{ $question->is_olympiad ? 'ოლიმპიადა' : 'დონე ' . $question->difficulty }}</span>

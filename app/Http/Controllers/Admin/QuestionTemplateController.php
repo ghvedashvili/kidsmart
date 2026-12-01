@@ -76,9 +76,13 @@ class QuestionTemplateController extends Controller
             }
         }
         if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('template_text', 'like', "%{$search}%")
+            $search = trim((string) $request->input('search'));
+            // „#123“ — მხოლოდ ID; „123“ — ID ან ტექსტი
+            if (preg_match('/^#\s*(\d+)$/u', $search, $m)) {
+                $query->where('question_templates.id', (int) $m[1]);
+            } else $query->where(function ($q) use ($search) {
+                if (ctype_digit($search)) $q->orWhere('question_templates.id', (int) $search);
+                $q->orWhere('template_text', 'like', "%{$search}%")
                     ->orWhere('title', 'like', "%{$search}%")
                     ->orWhere('hint_text', 'like', "%{$search}%")
                     ->orWhere('correct_formula', 'like', "%{$search}%");
@@ -259,11 +263,22 @@ class QuestionTemplateController extends Controller
                 ->get();
         }
 
+        $questions = self::pdfRows($templates);
+
+        return view('admin.questions.pdf', compact('questions'));
+    }
+
+    /**
+     * PDF-ის რიგები შაბლონებიდან — ადმინის და მასწავლებლის PDF-ს საერთო ლოგიკა
+     * (ერთი და იგივე admin.questions.pdf ხედი იყენებს).
+     */
+    public static function pdfRows($templates)
+    {
         // Build a universal theme from all ThemeVariables so every placeholder gets a value
         $theme = new \App\Models\Theme();
         $theme->setRelation('variables', \App\Models\ThemeVariable::all());
 
-        $questions = $templates->map(function ($tpl, $i) use ($theme) {
+        return $templates->map(function ($tpl, $i) use ($theme) {
             // A broken template (formula never resolves) shouldn't take down the
             // whole PDF export — note it instead of silently dropping or crashing,
             // since the admin explicitly picked this exact set of templates.
@@ -282,6 +297,7 @@ class QuestionTemplateController extends Controller
             }
             return [
                 'num'           => $i + 1,
+                'id'            => $tpl->id,
                 'text'          => $text,
                 'answer'        => $answer,
                 'hint_text'     => $hint,
@@ -298,8 +314,6 @@ class QuestionTemplateController extends Controller
                 'theme'         => $tpl->theme?->name,
             ];
         });
-
-        return view('admin.questions.pdf', compact('questions'));
     }
 
     public function destroy(QuestionTemplate $question)

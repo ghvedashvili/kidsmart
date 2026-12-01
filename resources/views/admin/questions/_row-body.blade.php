@@ -19,7 +19,7 @@
     data-nc='@json($tpl->num_config ?? [])'>{{ $tpl->template_text }}</div>
 
 <div class="q-meta">
-    <span class="q-tag muted">#{{ $tpl->id }}</span>
+    <span class="q-tag qid" title="კითხვის ID — ძებნაში ჩაწერე #{{ $tpl->id }}">ID #{{ $tpl->id }}</span>
     <span class="q-tag">{{ $tpl->topic->grade->name }}</span>
     <span class="q-tag">{{ $tpl->topic->name }}</span>
     @if($tpl->theme)
