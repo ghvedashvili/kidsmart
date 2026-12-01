@@ -60,7 +60,7 @@ class PracticeController extends Controller
 
         if ($slug === 'pyramid') {
             if (! $setting) {
-                return response()->json(['error' => 'მშობელმა ჯერ კლასი და დონე არ დააყენა'], 404);
+                return response()->json(['error' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'], 404);
             }
             $config = self::pyramidConfig($setting->difficulty);
             $key    = "pq_{$child->id}_pyramid_" . uniqid();
@@ -141,7 +141,7 @@ class PracticeController extends Controller
     private function questionFromTopic(?ChildSetting $setting, Topic $topic): JsonResponse
     {
         if (! $setting) {
-            return response()->json(['error' => 'მშობელმა ჯერ კლასი და დონე არ დააყენა'], 404);
+            return response()->json(['error' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'], 404);
         }
 
         $service = new TestGeneratorService();

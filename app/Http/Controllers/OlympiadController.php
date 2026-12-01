@@ -25,7 +25,7 @@ class OlympiadController extends Controller
             return redirect()->route('olympiad.index')->with('test_error', $status['reason']);
         }
 
-        $result = $generator->generateOlympiad($child, $status['rule']);
+        $result = $generator->generateOlympiad($child, $status['rule'], $status['olympiad_grade']?->id);
 
         if (isset($result['error'])) {
             return redirect()->route('olympiad.index')->with('test_error', $result['error']);

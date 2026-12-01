@@ -21,7 +21,21 @@ class OlympiadService
     {
         $setting = $child->childSetting;
         $grade   = $setting?->grade_id ? Grade::find($setting->grade_id) : null;
-        $rule    = OlympiadRule::resolve($setting?->grade_id);
+
+        // რომელი კლასის ოლიმპიადა შეუძლია: საკუთარი კლასის — თუ ბოლო დონეზეა;
+        // წინა კლასის — თუ ახალი კლასის 1-ელ დონეზეა (ე.ი. ოლიმპიადის დონიდან ერთით მაღლა)
+        $olympiadGrade = null;
+        if ($setting && $grade) {
+            if ($setting->difficulty >= $grade->max_level) {
+                $olympiadGrade = $grade;
+            } elseif ((int) $setting->difficulty === 1) {
+                $olympiadGrade = Grade::where('is_active', true)
+                    ->where('number', '<', $grade->number)
+                    ->orderByDesc('number')
+                    ->first();
+            }
+        }
+        $rule = OlympiadRule::resolve($olympiadGrade?->id ?? $setting?->grade_id);
 
         $todaysTest = Test::where('child_id', $child->id)
             ->where('is_olympiad', true)
@@ -29,9 +43,7 @@ class OlympiadService
             ->latest()
             ->first();
 
-        // difficulty is clamped to max_level by AchievementService::adjustLevelIfDue —
-        // === is equivalent to >=, but states the fixed condition more clearly
-        $levelMet = $setting && $grade && $setting->difficulty === $grade->max_level;
+        $levelMet = $olympiadGrade !== null;
 
         $recentCount = Test::where('child_id', $child->id)
             ->where('is_olympiad', false)
@@ -45,12 +57,13 @@ class OlympiadService
             'todays_test'             => $todaysTest,
             'already_attempted_today' => (bool) $todaysTest,
             'level_met'               => $levelMet,
+            'olympiad_grade'          => $olympiadGrade,
             'recent_count'            => $recentCount,
             'tests_met'               => $testsMet,
         ];
 
         if (! $setting || ! $grade) {
-            return $base + ['eligible_today' => false, 'reason' => 'მშობელმა ჯერ კლასი არ დააყენა'];
+            return $base + ['eligible_today' => false, 'reason' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'];
         }
 
         if (! $rule['olympiad_date']) {
@@ -63,7 +76,7 @@ class OlympiadService
         }
 
         if (! $levelMet) {
-            return $base + ['eligible_today' => false, 'reason' => 'საჭიროა მაქსიმალური დონე შენს კლასში'];
+            return $base + ['eligible_today' => false, 'reason' => 'ოლიმპიადა გაიხსნება, როცა ტესტებში კიდევ ცოტა წაიწევ წინ'];
         }
 
         if (! $testsMet) {

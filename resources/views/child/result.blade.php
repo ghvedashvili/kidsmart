@@ -172,10 +172,12 @@ a.rs-tile:hover { color: #2B2622; filter: brightness(.98); }
             @endforeach
         </div>
         @endif
-        @if($__lvl === 'up')
-        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 დონე აიწია! ახლა დონე {{ $achievement_result['difficulty'] }}-ზე ხარ</div>
+        @if($__lvl === 'grade_up')
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🎓 გილოცავ! ახალ ეტაპზე გადახვედი — ახლა უფრო საინტერესო კითხვები გელოდება!</div>
+        @elseif($__lvl === 'up')
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 შესანიშნავია! ახლა ცოტა უფრო რთული კითხვები გელოდება</div>
         @elseif($__lvl === 'down')
-        <div class="rs-level" style="background:#FFF1C2;color:#6B4A00;">💪 დონე შეიცვალა {{ $achievement_result['difficulty'] }}-ზე — ივარჯიშე და დაბრუნდები!</div>
+        <div class="rs-level" style="background:#FFF1C2;color:#6B4A00;">💪 კითხვები ცოტა გამარტივდება — ივარჯიშე და დაბრუნდები!</div>
         @endif
     </section>
     @endif

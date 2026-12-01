@@ -5,14 +5,14 @@
         <span class="ks-cp-hero-ic" aria-hidden="true">🎬</span>
         <span class="ks-cp-eyebrow">ისწავლე ვიდეოებით</span>
         <h1 class="ks-cp-title">ვიდეოები</h1>
-        <span class="ks-cp-sub">მოკლე გაკვეთილები შენი კლასის თემებზე</span>
+        <span class="ks-cp-sub">მოკლე გაკვეთილები შენს თემებზე</span>
     </div>
 
     @if($topics->isEmpty())
     <div class="ks-cp-empty">
         <div class="ks-cp-empty-ic">🎬</div>
         <div class="ks-cp-empty-t">ვიდეოები ჯერ არ დამატებულა</div>
-        <div class="ks-cp-empty-s">მალე გამოჩნდება შენი კლასის ვიდეოები</div>
+        <div class="ks-cp-empty-s">მალე გამოჩნდება შენი ვიდეოები</div>
     </div>
     @else
     <div class="ks-cp-list">

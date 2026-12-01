@@ -44,7 +44,7 @@
     </div>
 
     @if($oldGrades->isNotEmpty())
-    <h2 class="ks-cp-h2">ძველი კლასები</h2>
+    <h2 class="ks-cp-h2">ადრე დაწერილი ტესტები</h2>
     <div class="ks-cp-list">
     @foreach($oldGrades as $grade)
     @php
@@ -53,14 +53,11 @@
     @endphp
     <div class="ks-cp-acc" id="secOldGrade{{ $grade->id }}">
         <div class="ks-cp-acc-h" onclick="toggleOldGrade('secOldGrade{{ $grade->id }}')">
-            <span class="ks-cp-acc-t">{{ $grade->name }}</span>
+            <span class="ks-cp-acc-t">{{ $gTests->isNotEmpty() ? $gTests->min('completed_at')->format('d.m.Y') . ' – ' . $gTests->max('completed_at')->format('d.m.Y') : 'ადრინდელი ტესტები' }}</span>
             <span class="ks-cp-chip">{{ $gTests->count() }} ტესტი</span>
             <i class="bi bi-chevron-right ks-cp-acc-arrow"></i>
         </div>
         <div class="ks-cp-acc-b">
-            @if($gHist)
-            <div class="ks-cp-row-s" style="margin-bottom:10px;">საბოლოო დონე: {{ $gHist->difficulty }} · სულ {{ $gHist->tests_completed }} ტესტი</div>
-            @endif
             <div class="ks-cp-list">
             @forelse($gTests as $test)
             @php $pct = round($test->correct_count / max($test->total_questions, 1) * 100); @endphp

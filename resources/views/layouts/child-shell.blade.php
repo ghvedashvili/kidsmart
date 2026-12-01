@@ -34,11 +34,7 @@
             @endif
             @endforeach
         </div>
-        <div class="ks-clevel">
-            <span class="ks-clevel-t">დონე {{ $__cLevel }} / {{ $__cMax }}</span>
-            <div class="ks-clevel-bar"><span style="width: {{ max(6, min(100, round($__cLevel / max(1, $__cMax) * 100))) }}%"></span></div>
-            <span class="ks-clevel-s">{{ $__cs?->grade?->name ?? 'კლასი ჯერ არ არის არჩეული' }}</span>
-        </div>
+        {{-- კლასი და დონე ბავშვს არ უჩანს — მხოლოდ მშობელს/ადმინს --}}
         <div class="ks-cside-foot">
             @if(session('ks_impersonator'))
             <div class="ks-cback">

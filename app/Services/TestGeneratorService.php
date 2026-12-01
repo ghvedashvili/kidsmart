@@ -26,7 +26,7 @@ class TestGeneratorService
         $setting = $child->childSetting;
 
         if (! $setting || ! $setting->grade_id) {
-            return ['error' => 'მშობელმა ჯერ კლასი და დონე არ დააყენა'];
+            return ['error' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'];
         }
 
         $childTopicIds = $child->topics()->pluck('id')->toArray();
@@ -204,7 +204,7 @@ class TestGeneratorService
         $setting = $child->childSetting;
 
         if (! $setting || ! $setting->grade_id) {
-            return ['error' => 'მშობელმა ჯერ კლასი და დონე არ დააყენა'];
+            return ['error' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'];
         }
 
         $childTopicIds = $child->topics()->pluck('id')->toArray();
@@ -240,19 +240,23 @@ class TestGeneratorService
      * Selection is still fair within a single test: one template per topic first, then
      * extras drawn from the whole pool to reach $rule['questions_count'].
      */
-    public function generateOlympiad(User $child, array $rule): array
+    public function generateOlympiad(User $child, array $rule, ?int $gradeId = null): array
     {
         $setting = $child->childSetting;
 
         if (! $setting || ! $setting->grade_id) {
-            return ['error' => 'მშობელმა ჯერ კლასი და დონე არ დააყენა'];
+            return ['error' => 'მშობელმა ჯერ პარამეტრები არ დააყენა'];
         }
 
-        $childTopicIds = $child->topics()->pluck('id')->toArray();
+        // $gradeId — რომელი კლასის ოლიმპიადაა (შეიძლება წინა კლასის: ბავშვი ახალი კლასის 1-ელ დონეზეა)
+        $gradeId = (int) ($gradeId ?? $setting->grade_id);
+
+        // ბავშვის არჩეული თემები მის მიმდინარე კლასს ეკუთვნის — წინა კლასის ოლიმპიადაზე არ ვიყენებთ
+        $childTopicIds = $gradeId === (int) $setting->grade_id ? $child->topics()->pluck('id')->toArray() : [];
 
         $baseQuery = fn () => QuestionTemplate::where('is_olympiad', true)
             ->where('is_active', true)
-            ->whereHas('topic', fn ($q) => $q->where('grade_id', $setting->grade_id)->where('is_active', true))
+            ->whereHas('topic', fn ($q) => $q->where('grade_id', $gradeId)->where('is_active', true))
             ->when(! empty($childTopicIds), fn ($q) => $q->whereIn('topic_id', $childTopicIds));
 
         $specialTemplates = $baseQuery()
@@ -281,7 +285,7 @@ class TestGeneratorService
         $pool = $mcTemplates->merge($specialTemplates);
 
         if ($pool->isEmpty()) {
-            return ['error' => 'ამ კლასისთვის ოლიმპიადის კითხვები ჯერ არ დამატებულა'];
+            return ['error' => 'ოლიმპიადის კითხვები ჯერ არ დამატებულა'];
         }
 
         $questionsNeeded  = min($rule['questions_count'], $pool->count());
@@ -316,7 +320,7 @@ class TestGeneratorService
         $test = Test::create([
             'child_id'        => $child->id,
             'theme_id'        => $theme?->id,
-            'grade_id'        => $setting->grade_id,
+            'grade_id'        => $gradeId,
             'scheduled_at'    => now(),
             'total_questions' => $selectedTemplates->count(),
             'is_olympiad'     => true,

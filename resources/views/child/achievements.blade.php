@@ -133,7 +133,7 @@
         @php $gEarned = $oldGradeAchievements->get($grade->id, collect()); @endphp
         <div class="ks-cp-acc" id="secOldGrade{{ $grade->id }}" style="margin-bottom:10px;">
             <div class="ks-cp-acc-h" onclick="document.getElementById('secOldGrade{{ $grade->id }}').classList.toggle('open')">
-                <span class="ks-cp-acc-t">{{ $grade->name }} · მედლები</span>
+                <span class="ks-cp-acc-t">ადრინდელი მედლები{{ $gEarned->isNotEmpty() ? ' · ' . $gEarned->min('earned_at')->format('d.m.Y') . ' – ' . $gEarned->max('earned_at')->format('d.m.Y') : '' }}</span>
                 <span class="ks-cp-chip">{{ $gEarned->count() }}</span>
                 <i class="bi bi-chevron-right ks-cp-acc-arrow"></i>
             </div>

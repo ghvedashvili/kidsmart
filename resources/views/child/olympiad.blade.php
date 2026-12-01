@@ -46,7 +46,7 @@
             <h2 class="ks-cp-h2" style="margin:0;">პირობები</h2>
             <div class="ks-cp-req">
                 <span class="ks-cp-req-ic {{ $level_met ? 'ok' : '' }}">{{ $level_met ? '✓' : '○' }}</span>
-                <span class="ks-cp-req-t">მაქსიმალური დონე შენს კლასში</span>
+                <span class="ks-cp-req-t">{{ $level_met ? 'მზად ხარ ოლიმპიადისთვის' : 'ტესტებში კიდევ ცოტა წინსვლა' }}</span>
             </div>
             <div class="ks-cp-req">
                 <span class="ks-cp-req-ic {{ $tests_met ? 'ok' : '' }}">{{ $tests_met ? '✓' : '○' }}</span>

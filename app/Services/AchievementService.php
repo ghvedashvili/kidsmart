@@ -121,6 +121,7 @@ class AchievementService
             'total_coins'       => $setting->coins,
             'new_achievements'  => $newAchievements,
             'difficulty'        => $setting->difficulty,
+            'grade_name'        => Grade::find($setting->grade_id)?->name,
             'level_change'      => $levelChange,
         ];
     }
@@ -190,12 +191,24 @@ class AchievementService
         $totalCorrect   = $recentTests->sum('correct_count');
         $pct            = $totalQuestions > 0 ? ($totalCorrect / $totalQuestions) * 100 : 0;
 
-        $maxLevel = Grade::find($setting->grade_id)->max_level ?? Grade::DEFAULT_MAX_LEVEL;
+        $grade    = Grade::find($setting->grade_id);
+        $maxLevel = $grade->max_level ?? Grade::DEFAULT_MAX_LEVEL;
 
         $before = $setting->difficulty;
         $after  = $before;
 
         if ($pct > $rule['up_threshold']) {
+            // კლასის ბოლო დონეზე კარგი შედეგი → შემდეგი კლასის პირველი დონე
+            if ($grade && $before >= $maxLevel) {
+                $nextGrade = Grade::where('is_active', true)
+                    ->where('number', '>', $grade->number)
+                    ->orderBy('number')
+                    ->first();
+                if ($nextGrade) {
+                    $this->moveToNextGrade($setting, $child, $nextGrade);
+                    return 'grade_up';
+                }
+            }
             $after = min($maxLevel, $before + 1);
         } elseif ($pct < $rule['down_threshold']) {
             $after = max(1, $before - 1);
@@ -213,6 +226,47 @@ class AchievementService
         if ($after > $before) return 'up';
         if ($after < $before) return 'down';
         return 'same';
+    }
+
+    /**
+     * შემდეგ კლასზე გადასვლა (კლასის ბოლო დონის წარმატებით დასრულების შემდეგ) —
+     * იგივე, რასაც მშობლის მიერ კლასის შეცვლა აკეთებს: ძველი კლასი ისტორიაში ინახება,
+     * დონე 1-დან იწყება, ძველი კლასის არჩეული თემები ითიშება, თემატიკა თუ ახალ
+     * კლასში არ არსებობს — სტანდარტულზე გადადის.
+     */
+    private function moveToNextGrade(ChildSetting $setting, User $child, Grade $nextGrade): void
+    {
+        ChildGradeHistory::create([
+            'user_id'         => $child->id,
+            'grade_id'        => $setting->grade_id,
+            'difficulty'      => $setting->difficulty,
+            'tests_completed' => Test::where('child_id', $child->id)
+                ->where('grade_id', $setting->grade_id)
+                ->where('is_olympiad', false)
+                ->whereNotNull('completed_at')
+                ->count(),
+        ]);
+
+        $child->topics()->detach(
+            $child->topics()->where('topics.grade_id', '!=', $nextGrade->id)->pluck('topics.id')->all()
+        );
+
+        $themeIds = $child->themes()->pluck('themes.id')->all();
+        if ($themeIds) {
+            $hasTemplates = \App\Models\QuestionTemplate::whereIn('theme_id', $themeIds)
+                ->whereHas('topic', fn ($q) => $q->where('grade_id', $nextGrade->id))
+                ->exists();
+            $defaultThemeId = \App\Models\Theme::where('name', 'სტანდარტი')->value('id');
+            if (! $hasTemplates && $defaultThemeId) {
+                $child->themes()->sync([$defaultThemeId]);
+            }
+        }
+
+        $setting->update([
+            'grade_id'                 => $nextGrade->id,
+            'difficulty'               => 1,
+            'tests_since_level_review' => 0,
+        ]);
     }
 
     /**

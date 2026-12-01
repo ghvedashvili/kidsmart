@@ -79,7 +79,7 @@
             <span class="kh-mission-eyebrow">დღევანდელი მისია</span>
             @if(!$setting || !$setting->grade_id)
                 <span class="kh-mission-title">მალე</span>
-                <span class="kh-mission-sub">მშობელმა ჯერ კლასი არ აგირჩია</span>
+                <span class="kh-mission-sub">მშობელმა ჯერ პარამეტრები არ დააყენა</span>
             @elseif($activeTest)
                 <span class="kh-mission-title">ტესტი დღეს</span>
                 <span class="kh-mission-sub">დაწყებულია — დაასრულე!</span>
@@ -88,7 +88,7 @@
                 <span class="kh-mission-sub">{{ $__todayTest->correct_count }}/{{ $__todayTest->total_questions }} სწორი · ხვალ ახალი მისია</span>
             @else
                 <span class="kh-mission-title">ტესტი დღეს</span>
-                <span class="kh-mission-sub">{{ $__gradeName }}{{ $__qCount ? ' · ' . $__qCount . ' კითხვა' : '' }} · დონე {{ $__level }}</span>
+                <span class="kh-mission-sub">{{ $__qCount ? $__qCount . ' კითხვა' : 'დღევანდელი ტესტი' }}</span>
             @endif
         </div>
         @if($setting && $setting->grade_id)
@@ -174,7 +174,7 @@
         </span>
         @unless($olympiadStatus['already_attempted_today'] || $olympiadStatus['eligible_today'])
         <span class="kh-oly-req">
-            <span class="{{ $olympiadStatus['level_met'] ? 'ok' : '' }}">{{ $olympiadStatus['level_met'] ? '✓' : '○' }} მაქსიმალური დონე</span>
+            <span class="{{ $olympiadStatus['level_met'] ? 'ok' : '' }}">{{ $olympiadStatus['level_met'] ? '✓' : '○' }} {{ $olympiadStatus['level_met'] ? 'მზად ხარ' : 'კიდევ ცოტა ვარჯიში' }}</span>
             <span class="{{ $olympiadStatus['tests_met'] ? 'ok' : '' }}">{{ $olympiadStatus['tests_met'] ? '✓' : '○' }} {{ $olympiadStatus['recent_count'] }}/{{ $olympiadStatus['rule']['tests_required'] }} ტესტი</span>
         </span>
         @endunless

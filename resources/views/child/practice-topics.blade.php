@@ -47,12 +47,11 @@
         <span class="ks-cp-hero-ic" aria-hidden="true">🎯</span>
         <span class="ks-cp-eyebrow">აირჩიე თემა და ივარჯიშე</span>
         <h1 class="ks-cp-title">ვარჯიში</h1>
-        @if($__s?->grade?->name)<span class="ks-cp-sub">{{ $__s->grade->name }}</span>@endif
     </div>
 
     <a href="{{ route('practice.show', 'auto') }}" class="lp-start">
         <span class="lp-start-ic"><i class="bi bi-play-fill"></i></span>
-        <span class="lp-start-t"><b>ვარჯიშის დაწყება</b><span>კითხვები ყველა თემიდან რიგრიგობით, შენს დონეზე</span></span>
+        <span class="lp-start-t"><b>ვარჯიშის დაწყება</b><span>კითხვები ყველა თემიდან რიგრიგობით, შენზე მორგებული</span></span>
         <i class="bi bi-arrow-right" style="font-size:22px;"></i>
     </a>
 
@@ -76,7 +75,7 @@
             </span>
         </a>
         @empty
-        <div class="lp-empty">თემები მალე გამოჩნდება — მშობელმა ჯერ კლასი უნდა აგირჩიოს.</div>
+        <div class="lp-empty">თემები მალე გამოჩნდება — მშობელმა ჯერ პარამეტრები არ დააყენა.</div>
         @endforelse
     </div>
 

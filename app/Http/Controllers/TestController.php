@@ -155,8 +155,14 @@ class TestController extends Controller
         }
         if (! empty($result['level_change']) && (! $prefs || $prefs->wantsParentNotify('level_change'))) {
             $notes[] = [
-                $result['level_change'] === 'up' ? '🚀 ' . $child->name . '-ის დონე აიწია' : '📶 ' . $child->name . '-ის დონე შეიცვალა',
-                'ახალი დონე: ' . ($result['difficulty'] ?? ''),
+                match ($result['level_change']) {
+                    'grade_up' => '🎓 ' . $child->name . ' შემდეგ კლასზე გადავიდა',
+                    'up'       => '🚀 ' . $child->name . '-ის დონე აიწია',
+                    default    => '📶 ' . $child->name . '-ის დონე შეიცვალა',
+                },
+                $result['level_change'] === 'grade_up'
+                    ? 'ახალი კლასი: ' . ($result['grade_name'] ?? '') . ' · დონე 1'
+                    : 'ახალი დონე: ' . ($result['difficulty'] ?? ''),
             ];
         }
         foreach ($child->parents as $parent) {
