@@ -143,6 +143,13 @@ class TemplateImportService
                 $opts = array_values(array_intersect((array) ($conf['options'] ?? ['+']), ['+', '-', '*', '/']));
                 if (! $opts) $errors[] = "ცვლადი {$name}: operator options უნდა იყოს + - * / -დან.";
                 $numConfig[$name] = ['operator' => true, 'options' => $opts ?: ['+']];
+                // საკუთარი სიტყვები ტექსტისთვის: {"+": "გაზარდა", "-": "შეამცირა"}
+                $labels = [];
+                foreach ((array) ($conf['labels'] ?? []) as $sym => $word) {
+                    if (in_array((string) $sym, $opts, true) && is_string($word) && trim($word) !== '') $labels[(string) $sym] = trim($word);
+                }
+                if ($labels) $numConfig[$name]['labels'] = $labels;
+                if (! empty($conf['labels']) && count($labels) < count((array) $conf['labels'])) $warnings[] = "ცვლადი {$name}: labels-ში ზოგი ნიშანი options-ში არ არის — გამოტოვდა.";
             } elseif (array_key_exists('derived', $conf)) {
                 $numConfig[$name] = ['derived' => (string) $conf['derived']];
             } elseif (array_key_exists('conditional', $conf)) {
@@ -303,7 +310,7 @@ class TemplateImportService
                 $fixed[$rv] = ['min' => $v, 'max' => $v, 'step' => 1];
             }
             foreach ($numConfig as $k => $c) {
-                if (is_array($c) && ! empty($c['operator']) && isset($original['values'][$k])) $fixed[$k] = ['operator' => true, 'options' => [(string) $original['values'][$k]]];
+                if (is_array($c) && ! empty($c['operator']) && isset($original['values'][$k])) $fixed[$k] = ['operator' => true, 'options' => [(string) $original['values'][$k]]] + (isset($c['labels']) ? ['labels' => $c['labels']] : []);
             }
             unset($fixed['_unique']);
             if ($missing) {
@@ -589,12 +596,13 @@ class TemplateImportService
 {$example}
 
 წესები:
-1. template_text — ამოცანის ტექსტი, სადაც ყოველი რიცხვი შეცვლილია ცვლადით {{N1}}, {{N2}}…, ხოლო სახელები/საგნები — თემატიკის ცვლადით (მაგ. {{NAME}}), თუ ასეთი ცვლადი სიაში არსებობს. ბრუნვის ნიშანი დაურთე დეფისით: {{NAME}}-ს, {{NAME}}-მ.
+1. template_text — ამოცანის ტექსტი, სადაც ყოველი რიცხვი შეცვლილია ცვლადით {{N1}}, {{N2}}…, ხოლო სახელები/საგნები — თემატიკის ცვლადით (მაგ. {{NAME}}), თუ ასეთი ცვლადი სიაში არსებობს. ბრუნვის ნიშანი დაურთე დეფისით: {{NAME}}-ს, {{NAME}}-მ — სისტემა დეფისს თვითონ მოაშორებს („სანდრომ“, „დავითმა“).
 2. სიტყვით დაწერილი რიცხვებიც (ოთხი, ათ-ათი, ორ-ორი, ხუთლარიანი, 2 ათეული, ნახევარი) ცვლადებად აქციე, ტექსტში კი ციფრით ჩასვი.
 3. variables — ყოველი რიცხვითი ცვლადი: {"min","max","step"}. ცვლადი, რომელიც სხვებით გამოითვლება: {"derived": "N1 + 3"}. ოპერაცია, რომელიც იცვლება: {"operator": true, "options": ["+","-"]}. მნიშვნელობა კონკრეტული სიიდან (მაგ. მონეტები, ფასები): {"values": [1, 2, 5, 10, 20, 50]}.
    „ით მეტი / ით ნაკლები / ჯერ მეტი / ჯერ ნაკლები“ — operator ცვლადი: ტექსტში სიტყვად ჩანს, ფორმულაში კი შესაბამის მოქმედებას აკეთებს:
      "+" → „ით მეტი“, "-" → „ით ნაკლები“, "*" → „ჯერ მეტი“, "/" → „ჯერ ნაკლები“. options-ში ჩაწერე მხოლოდ ის მოქმედებები, რომლებიც ამ ამოცანას უხდება.
      ტექსტში: „მეგობარს კი {{B}}-{{OP}}“ (→ „3-ით მეტი“ ან „3-ით ნაკლები“); ფორმულაში ცვლადის სახელი პირდაპირ მოქმედების ადგილას: "A OP B";
+     საკუთარი სიტყვები (labels): {"operator": true, "options": ["+","-"], "labels": {"+": "გაზარდა", "-": "შეამცირა"}} — ტექსტში „ჯერ ის {{OP}} {{A}}-ით“ → „ჯერ ის გაზარდა 5-ით“ / „შეამცირა 5-ით“. ასე ერთი შაბლონი ყველა კომბინაციას ფარავს.
      original.values-ში — მოქმედების ნიშანი: {"A": 12, "B": 3, "OP": "+"}. თუ ამოცანაში მოქმედება მუდმივია (ყოველთვის „ით მეტი“), operator არ გამოიყენო — ჩაწერე ჩვეულებრივად.
    ცვლადის სახელი: დიდი ლათინური ასოები/ციფრები; ერთი სახელი მეორის დასაწყისი არ უნდა იყოს (N1 და N12 — არა; გამოიყენე A, B, C ან N1…N9).
 4. correct_formula — სწორი პასუხი ცვლადებით (+ - * / და round, floor, ceil, abs, min, max). „რამდენის ყიდვა შეუძლია“ ტიპის ნაშთიანი გაყოფისთვის: floor((A - B) / B). დალაგებისთვის: topsum(k, A, B, C…) — k ყველაზე დიდის ჯამი („3 ყველაზე ძვირი“), botsum(k, …) — k ყველაზე პატარის ჯამი, kmax(k, …) — k-ური უდიდესი, kmin(k, …) — k-ური უმცირესი, median(…) — შუა რიცხვი. პასუხი ყოველთვის დადებითი მთელი რიცხვი უნდა იყოს.

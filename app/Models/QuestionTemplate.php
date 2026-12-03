@@ -543,7 +543,7 @@ class QuestionTemplate extends Model
         array_unshift($options, $correct);
         shuffle($options);
 
-        $text = preg_replace('/\{\{(\w+)\}(?!\})/', '{{$1}}', $this->template_text);
+        $text = self::joinWordSuffixes(preg_replace('/\{\{(\w+)\}(?!\})/', '{{$1}}', $this->template_text), $vars);
         foreach ($vars as $k => $v) {
             $text = str_replace("{{{$k}}}", (string) $v, $text);
         }
@@ -551,7 +551,7 @@ class QuestionTemplate extends Model
 
         $hint = null;
         if ($this->hint_text) {
-            $h = preg_replace('/\{\{(\w+)\}\}(?!\})/', '{{$1}}', $this->hint_text);
+            $h = self::joinWordSuffixes(preg_replace('/\{\{(\w+)\}\}(?!\})/', '{{$1}}', $this->hint_text), $vars);
             foreach ($vars as $k => $v) {
                 $h = str_replace("{{{$k}}}", (string) $v, $h);
             }
@@ -636,7 +636,7 @@ class QuestionTemplate extends Model
         $displayVars = $numVars;
         foreach ($operatorConf as $key => $conf) {
             if (isset($displayVars[$key])) {
-                $displayVars[$key] = self::OPERATOR_LABELS[$displayVars[$key]] ?? $displayVars[$key];
+                $displayVars[$key] = self::opLabel($conf, $displayVars[$key]);
             }
         }
 
@@ -757,6 +757,46 @@ class QuestionTemplate extends Model
         '*' => 'ჯერ მეტი',
         '/' => 'ჯერ ნაკლები',
     ];
+
+    /**
+     * operator ცვლადის სიტყვა ტექსტში: თუ ცვლადს აქვს საკუთარი "labels"
+     * (მაგ. {"+": "გაზარდა", "-": "შეამცირა"}) — ის, თორემ სტანდარტული („ით მეტი“…).
+     * ფორმულაში ყოველთვის ნიშანი ჩაჯდება — ეს მხოლოდ ტექსტს ეხება.
+     */
+    private static function opLabel(array $conf, string $sym): string
+    {
+        $own = $conf['labels'][$sym] ?? null;
+        return is_string($own) && trim($own) !== '' ? trim($own) : (self::OPERATOR_LABELS[$sym] ?? $sym);
+    }
+
+    /** ქართული ბრუნვის ნიშნები, რომლებიც სიტყვა-ცვლადს დეფისით ერთვის: {{NAME}}-მ, {{NAME}}-ს… */
+    private const WORD_SUFFIXES = 'ისთვის|სთვის|ისგან|სგან|მდე|დან|თან|ით|ის|ზე|ში|მა|მ|ს';
+
+    /**
+     * {{NAME}}-მ → „სანდრომ“ (არა „სანდრო-მ“): სიტყვა-ცვლადს (სახელი, საგანი) ბრუნვის ნიშანი
+     * დეფისის გარეშე ერთვის. მოთხრობითში თანხმოვანზე დაბოლოებულს „მა“ სჭირდება: დავით → დავითმა.
+     * რიცხვებს ეს არ ეხება — „{{A}}-ით“ ისევ „14-ით“ რჩება.
+     */
+    public static function joinWordSuffixes(string $text, array $vars): string
+    {
+        if (! str_contains($text, '}}-')) return $text;
+        foreach ($vars as $k => $v) {
+            if (! is_string($v) || $v === '' || is_numeric($v) || ! str_contains($text, '{{' . $k . '}}-')) continue;
+            $last = mb_substr(rtrim($v), -1);
+            $vowelEnd = in_array($last, ['ა', 'ე', 'ი', 'ო', 'უ'], true);
+            $text = preg_replace_callback(
+                '/\{\{' . preg_quote($k, '/') . '\}\}-(' . self::WORD_SUFFIXES . ')(?![\x{10D0}-\x{10FF}])/u',
+                function ($m) use ($v, $vowelEnd) {
+                    $suf = $m[1];
+                    if ($suf === 'მ' && ! $vowelEnd) $suf = 'მა';
+                    if ($suf === 'მა' && $vowelEnd) $suf = 'მ';
+                    return rtrim($v) . $suf;
+                },
+                $text
+            );
+        }
+        return $text;
+    }
 
     // The only function names evalExpr() (and correct_formula's own inline
     // evaluator in generateNumeric()) will call — every other bare word left
@@ -916,19 +956,19 @@ class QuestionTemplate extends Model
         $displayVars = $numVars;
         foreach ($operatorConf as $key => $conf) {
             if (isset($displayVars[$key])) {
-                $displayVars[$key] = self::OPERATOR_LABELS[$displayVars[$key]] ?? $displayVars[$key];
+                $displayVars[$key] = self::opLabel($conf, $displayVars[$key]);
             }
         }
 
         $vars = array_merge($displayVars, $theme->resolveVariables());
 
-        $text = preg_replace('/\{\{(\w+)\}(?!\})/', '{{$1}}', $this->template_text);
+        $text = self::joinWordSuffixes(preg_replace('/\{\{(\w+)\}(?!\})/', '{{$1}}', $this->template_text), $vars);
         foreach ($vars as $k => $v) {
             $text = str_replace("{{{$k}}}", (string) $v, $text);
         }
         $text = preg_replace('/\{\{\w+\}\}/', '?', $text);
 
-        $hintRaw = preg_replace('/\{\{(\w+)\}\}(?!\})/', '{{$1}}', $this->hint_text ?? '');
+        $hintRaw = self::joinWordSuffixes(preg_replace('/\{\{(\w+)\}\}(?!\})/', '{{$1}}', $this->hint_text ?? ''), $vars);
         foreach ($vars as $k => $v) {
             $hintRaw = str_replace("{{{$k}}}", (string) $v, $hintRaw);
         }

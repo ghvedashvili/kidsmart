@@ -2549,14 +2549,14 @@ function ncParseList(str) {
     return String(str || '').split(/[,;\s]+/).map(x => parseInt(x, 10)).filter(n => Number.isFinite(n));
 }
 
-function addNcRow(name = '', min = 1, max = 9, step = 1, mode = 'random', derived = '', opOptions = [], conditional = '', values = '') {
+function addNcRow(name = '', min = 1, max = 9, step = 1, mode = 'random', derived = '', opOptions = [], conditional = '', values = '', opLabels = {}) {
     if (!name) {
         const used = new Set(ncRows.map(r => r.name));
         let i = 1;
         while (used.has('N' + i)) i++;
         name = 'N' + i;
     }
-    ncRows.push({ id: ncIdSeq++, name, min, max, step, mode, derived, opOptions: opOptions.slice(), conditional, values: Array.isArray(values) ? values.join(', ') : String(values || '') });
+    ncRows.push({ id: ncIdSeq++, name, min, max, step, mode, derived, opOptions: opOptions.slice(), opLabels: Object.assign({}, opLabels || {}), conditional, values: Array.isArray(values) ? values.join(', ') : String(values || '') });
     renderNcRows();
 }
 function removeNcRow(id) {
@@ -2581,6 +2581,7 @@ function toggleOpOption(id, symbol, checked) {
     r.opOptions = r.opOptions || [];
     if (checked && !r.opOptions.includes(symbol)) r.opOptions.push(symbol);
     if (!checked) r.opOptions = r.opOptions.filter(s => s !== symbol);
+    renderNcRows(); // „სიტყვა ტექსტში“ ველები მონიშნული ნიშნების მიხედვით
     syncAll(); previewDebounce();
 }
 function renderNcRows() {
@@ -2639,6 +2640,7 @@ function renderNcRows() {
                     <input type="checkbox" ${chk('*')} onchange="toggleOpOption(${row.id},'*',this.checked)"> ჯერ მეტი</label>
                 <label style="display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap;">
                     <input type="checkbox" ${chk('/')} onchange="toggleOpOption(${row.id},'/',this.checked)"> ჯერ ნაკლები</label>
+                ${opts.length ? '<span style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">სიტყვა ტექსტში:' + opts.map(s => `<input class="nc-inp" style="width:auto;min-width:0;flex:1 1 90px;" placeholder="${OPERATOR_LABELS[s]}" title="${s} — ცარიელი = „${OPERATOR_LABELS[s]}“" value="${escHtml((row.opLabels || {})[s] || '')}" oninput="setOpLabel(${row.id},'${s}',this.value)">`).join('') + '</span>' : ''}
             </div>
             <button type="button" class="nc-toggle on" title="პირობით ცვლადზე გადართვა" onclick="toggleNcMode(${row.id})">±</button>
             <button type="button" class="nc-del" onclick="removeNcRow(${row.id})">✕</button>
@@ -2771,6 +2773,9 @@ function syncAll() {
             ncObj[r.name] = { derived: r.derived || '0' };
         } else if (r.mode === 'operator') {
             ncObj[r.name] = { operator: true, options: (r.opOptions && r.opOptions.length) ? r.opOptions : ['+'] };
+            const lbl = {};
+            ncObj[r.name].options.forEach(s => { const w = ((r.opLabels || {})[s] || '').trim(); if (w) lbl[s] = w; });
+            if (Object.keys(lbl).length) ncObj[r.name].labels = lbl;
         } else if (r.mode === 'conditional') {
             ncObj[r.name] = { conditional: r.conditional || '' };
         } else {
@@ -3025,11 +3030,37 @@ function pickNumVars(extraCheck) {
 // operator variable shows its Georgian label ("ით მეტი") instead of the raw
 // symbol ("+") that's used when substituting into correct_formula. Mirrors
 // QuestionTemplate::OPERATOR_LABELS / the $displayVars construction in PHP.
+// operator ცვლადის საკუთარი სიტყვა (labels) — ცარიელი = სტანდარტული („ით მეტი“…)
+function setOpLabel(id, sym, val) {
+    const r = ncRows.find(x => x.id === id);
+    if (!r) return;
+    r.opLabels = r.opLabels || {};
+    r.opLabels[sym] = val;
+    syncAll(); previewDebounce();
+}
+// {{NAME}}-მ → „სანდრომ“ — mirrors QuestionTemplate::joinWordSuffixes() (PHP)
+const WORD_SUFFIX_RE = 'ისთვის|სთვის|ისგან|სგან|მდე|დან|თან|ით|ის|ზე|ში|მა|მ|ს';
+function joinWordSuffixes(text, vars) {
+    if (!text || text.indexOf('}}-') < 0) return text;
+    Object.entries(vars || {}).forEach(([k, v]) => {
+        if (typeof v !== 'string' || v === '' || !isNaN(Number(v))) return;
+        const val = v.trimEnd();
+        const vowelEnd = 'აეიოუ'.includes(val.slice(-1));
+        const re = new RegExp('\\{\\{' + k + '\\}\\}-(' + WORD_SUFFIX_RE + ')(?![\\u10D0-\\u10FF])', 'g');
+        text = text.replace(re, (m, suf) => {
+            if (suf === 'მ' && !vowelEnd) suf = 'მა';
+            if (suf === 'მა' && vowelEnd) suf = 'მ';
+            return val + suf;
+        });
+    });
+    return text;
+}
 function buildDisplayVars(numVars, ncConfRows) {
     const display = { ...numVars };
     (ncConfRows || ncRows.filter(r => r.name)).forEach(r => {
         if (r.mode === 'operator' && display[r.name] !== undefined) {
-            display[r.name] = OPERATOR_LABELS[display[r.name]] || display[r.name];
+            const own = ((r.opLabels || {})[display[r.name]] || '').trim();
+            display[r.name] = own || OPERATOR_LABELS[display[r.name]] || display[r.name];
         }
     });
     return display;
@@ -3575,7 +3606,7 @@ function genPreviewText(tmpl) {
     const displayVars = buildDisplayVars(numVars);
     const allVars = {...themeMap, ...displayVars};
 
-    let text = tmpl;
+    let text = joinWordSuffixes(tmpl, allVars);
     Object.entries(allVars).forEach(([k,v]) => { text = text.replaceAll(OB+k+CB, v); });
     text = text.replace(/\{\{\w+\}\}/g, '?');
     document.getElementById('prevQ').innerHTML = escHtml(text);
@@ -3734,11 +3765,11 @@ function genPreviewNumeric(tmpl) {
     });
 
     const displayVars = buildDisplayVars(numVars);
-    let text = tmpl;
+    let text = joinWordSuffixes(tmpl, {...themeMap, ...displayVars});
     Object.entries({...themeMap, ...displayVars}).forEach(([k,v]) => { text = text.replaceAll(OB+k+CB, v); });
     text = text.replace(/\{\{\w+\}\}/g, '?');
 
-    let hint = (document.getElementById('hintText').value || '').trim();
+    let hint = joinWordSuffixes((document.getElementById('hintText').value || '').trim(), {...themeMap, ...displayVars});
     Object.entries({...themeMap, ...displayVars}).forEach(([k,v]) => { hint = hint.replaceAll(OB+k+CB, v); });
     hint = hint.replace(/\{\{\w+\}\}/g, '?');
 
@@ -4021,7 +4052,7 @@ function loadIntoForm(data) {
         Object.entries(numCfg).forEach(([name, conf]) => {
             if (name.startsWith('_') || typeof conf !== 'object' || conf === null) return;
             if (conf.operator) {
-                addNcRow(name, 1, 9, 1, 'operator', '', Array.isArray(conf.options) && conf.options.length ? conf.options : ['+']);
+                addNcRow(name, 1, 9, 1, 'operator', '', Array.isArray(conf.options) && conf.options.length ? conf.options : ['+'], '', '', conf.labels || {});
             } else if ('derived' in conf) {
                 addNcRow(name, 1, 9, 1, 'derived', conf.derived ?? '');
             } else if ('conditional' in conf) {
@@ -4173,7 +4204,7 @@ function array_key_exists_js(key, obj) { return obj && Object.prototype.hasOwnPr
         Object.entries(numCfg).forEach(([name, conf]) => {
             if (name.startsWith('_') || typeof conf !== 'object' || conf === null) return;
             if (conf.operator) {
-                addNcRow(name, 1, 9, 1, 'operator', '', Array.isArray(conf.options) && conf.options.length ? conf.options : ['+']);
+                addNcRow(name, 1, 9, 1, 'operator', '', Array.isArray(conf.options) && conf.options.length ? conf.options : ['+'], '', '', conf.labels || {});
             } else if ('derived' in conf) {
                 addNcRow(name, 1, 9, 1, 'derived', conf.derived ?? '');
             } else if ('conditional' in conf) {
