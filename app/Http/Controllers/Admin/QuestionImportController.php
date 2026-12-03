@@ -108,6 +108,29 @@ class QuestionImportController extends Controller
         return redirect()->route('admin.questions.import.index')->withFragment('qi-item-' . $i);
     }
 
+    /** ერთი კითხვის JSON-ის ჩასწორება იქვე (შეცდომიანი კითხვისთვის) და ხელახლა შემოწმება */
+    public function item(Request $request, TemplateImportService $svc)
+    {
+        $data = $request->validate(['index' => 'required|integer|min:0', 'item_json' => 'required|string|max:100000']);
+        $i = (int) $data['index'];
+        $result = session('ks_qimport.result');
+        [$decoded, $list] = $this->sessionQuestions();
+        if (! $result || ! isset($list[$i]) || ! isset($result['items'][$i]) || in_array($result['items'][$i]['status'] ?? null, ['saved', 'removed'], true)) {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე.']);
+        }
+        $raw = preg_replace('/^```(?:json)?\s*|\s*```$/u', '', trim($data['item_json']));
+        $q = json_decode($raw, true);
+        if (! is_array($q) || array_is_list($q)) {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'კითხვის JSON ვერ წაიკითხა: ' . (json_last_error() ? json_last_error_msg() : 'საჭიროა ერთი ობიექტი { ... }') . '.'])->withFragment('qi-item-' . $i);
+        }
+        $list[$i] = $q;
+        if (is_array($decoded) && isset($decoded['questions'])) $decoded['questions'] = $list; else $decoded = $list;
+        $result['items'][$i] = $svc->check($q, $i, []);
+        session(['ks_qimport.json' => json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), 'ks_qimport.result' => $result]);
+
+        return redirect()->route('admin.questions.import.index')->withFragment('qi-item-' . $i);
+    }
+
     /** თემა / თემატიკა / დონე — იქვე, კითხვაზე არჩევით (JSON-ში თუ არ წერია ან შესაცვლელია) */
     public function meta(Request $request, TemplateImportService $svc)
     {

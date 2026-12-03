@@ -22,6 +22,10 @@
     .qi-metaed select.miss { border-color: #E2590F; background: #FFF3EA; }
     .qi-metaed .grow { flex: 1 1 220px; }
     .qi-need { font-size: 12px; font-weight: 700; color: #C24A0A; }
+    .qi-jsonfix summary { cursor: pointer; font-weight: 800; font-size: 13px; color: #C24A0A; }
+    .qi-jsonfix textarea { width: 100%; min-height: 220px; margin-top: 8px; border: 1.5px solid #ECE9E4; border-radius: 12px; padding: 10px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #2B2622; background: #FFFDFB; resize: vertical; }
+    .qi-jsonfix textarea:focus { outline: none; border-color: #E2590F; }
+    .qi-jsonfix .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .qi-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .qi-head label { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; margin: 0; cursor: pointer; }
     .qi-head input[type=checkbox] { width: 22px; height: 22px; accent-color: #C24A0A; flex-shrink: 0; }
@@ -217,6 +221,7 @@
                     <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" onclick="return confirm('კითხვა #{{ $__it['saved_id'] }} ბაზიდან წაიშლება (აღდგენა შესაძლებელია „წაშლილების“ სიიდან). გავაგრძელო?')"><i class="bi bi-trash"></i> წაშლა</button>
                 @elseif($__st === 'error' && $__ready)
                     <span class="qi-pill error">✕ შეცდომა</span>
+                    <a href="{{ route('admin.questions.import.edit', $__it['index']) }}" class="ks-btn ks-btn-ghost ks-btn-sm" title="სრულ ფორმაში გაიხსნება — იქ ჩაასწორე და შეინახე"><i class="bi bi-pencil"></i> რედაქტირება</a>
                     <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" title="სიიდან ამოღება"><i class="bi bi-trash"></i> წაშლა</button>
                 @elseif(! $__ready)
                     <span class="qi-need">აირჩიე {{ implode(', ', $__missing) }} — მერე გამოჩნდება შენახვა</span>
@@ -231,11 +236,18 @@
 
             @if($__st !== 'saved')
             <div class="qi-metaed">
+                @php $__curGrade = optional($topics->firstWhere('id', $__a['topic_id'] ?? null))->grade_id; @endphp
+                <label>კლასი
+                    <select class="qi-gsel {{ $__curGrade ? '' : 'miss' }}" onchange="qiGrade(this)">
+                        <option value="">— ყველა —</option>
+                        @foreach($topics->pluck('grade')->filter()->unique('id')->sortBy('number') as $__g)<option value="{{ $__g->id }}" @selected($__curGrade == $__g->id)>{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
+                    </select>
+                </label>
                 <label class="grow">თემა
                     <select name="topic_id" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['topic_id']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
                         <option value="">— აირჩიე —</option>
                         @foreach($topics->groupBy(fn ($t) => $t->grade?->name ?? '—') as $__gn => $__gt)
-                        <optgroup label="{{ $__gn }}">
+                        <optgroup label="{{ $__gn }}" data-g="{{ $__gt->first()->grade_id }}" @if($__curGrade && $__gt->first()->grade_id != $__curGrade) hidden disabled @endif>
                             @foreach($__gt as $__t)<option value="{{ $__t->id }}" @selected(($__a['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}{{ $__t->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
                         </optgroup>
                         @endforeach
@@ -254,6 +266,16 @@
                     </select>
                 </label>
             </div>
+            @endif
+
+            @if($__st !== 'saved' && ($__st === 'error' || $__it['warnings']))
+            <details class="qi-jsonfix" @if($__st === 'error') open @endif>
+                <summary><i class="bi bi-braces"></i> ჩაასწორე JSON-ში{{ $__st === 'error' ? ' — შეასწორე შეცდომები და დააჭირე „შემოწმებას“' : '' }}</summary>
+                <textarea name="item_json" form="qiJ{{ $__it['index'] }}" spellcheck="false">{{ json_encode($questions[$__it['index']] ?? [], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) }}</textarea>
+                <div class="acts">
+                    <button type="submit" form="qiJ{{ $__it['index'] }}" class="ks-btn ks-btn-primary ks-btn-sm"><i class="bi bi-arrow-repeat"></i> შემოწმება</button>
+                </div>
+            </details>
             @endif
 
             @if($__it['original'])<div class="qi-meta"><b>ორიგინალი:</b> {{ $__it['original'] }}</div>@endif
@@ -336,6 +358,7 @@
         @endif
         @if(! in_array($__it['status'], ['saved', 'removed'], true))
         <form id="qiM{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.meta') }}" hidden>@csrf<input type="hidden" name="index" value="{{ $__it['index'] }}"></form>
+        <form id="qiJ{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.item') }}" hidden>@csrf<input type="hidden" name="index" value="{{ $__it['index'] }}"></form>
         @endif
         @if(! in_array($__it['status'], ['saved', 'removed'], true))
         <form id="qiF{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.formula') }}" hidden>@csrf<input type="hidden" name="index" value="{{ $__it['index'] }}"></form>
@@ -413,7 +436,19 @@
     document.querySelectorAll('.qi-fx').forEach(initFx);
 
     // „გადათვლა“ — გვერდი აღარ გადაიტვირთება: სერვერი ითვლის, ვცვლით მხოლოდ ამ ერთ კითხვას და ჯამურ მონაცემებს
-    document.querySelectorAll('form[id^="qiF"], form[id^="qiM"]').forEach(function (f) {
+    // კლასის არჩევა: თემების სიაში მხოლოდ ამ კლასის თემები; თუ არჩეული თემა სხვა კლასისაა — თემა ცარიელდება
+    window.qiGrade = function (sel) {
+        var box = sel.closest('.qi-metaed'), tsel = box.querySelector('select[name="topic_id"]'), g = sel.value;
+        tsel.querySelectorAll('optgroup').forEach(function (og) {
+            var on = !g || og.dataset.g === g;
+            og.hidden = !on; og.disabled = !on;
+        });
+        var cur = tsel.options[tsel.selectedIndex];
+        if (g && cur && cur.value && cur.parentNode.dataset.g !== g) { tsel.value = ''; tsel.classList.add('miss'); tsel.focus(); }
+        sel.classList.toggle('miss', !g);
+    };
+
+    document.querySelectorAll('form[id^="qiF"], form[id^="qiM"], form[id^="qiJ"]').forEach(function (f) {
         f.addEventListener('submit', function (e) {
             if (!window.fetch || !window.DOMParser) return; // ძველი ბრაუზერი — ჩვეულებრივი გაგზავნა
             e.preventDefault();
@@ -434,6 +469,7 @@
                     var err = doc.querySelector('.ks-note[style*="FDE2E2"]');
                     var fresh = doc.getElementById('qi-item-' + i);
                     if (err && !fresh) { alert(err.textContent.trim()); return; }
+                    if (err && f.id.indexOf('qiJ') === 0) { alert(err.textContent.trim()); return; } // ნაწერი JSON არ დაიკარგოს
                     if (!fresh) { location.reload(); return; }
                     art.replaceWith(fresh);
                     var sum = document.querySelector('.qi-sum'), nsum = doc.querySelector('.qi-sum');
