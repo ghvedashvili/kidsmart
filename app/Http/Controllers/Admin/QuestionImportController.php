@@ -156,6 +156,28 @@ class QuestionImportController extends Controller
         return redirect()->route('admin.questions.import.index')->with('success', $msg)->withFragment('results');
     }
 
+    /**
+     * „რედაქტირება“ — იმპორტირებული კითხვა იხსნება სრულ ფორმაში შეუნახავად (ბაზაში ჯერ არაფერი იწერება).
+     * შენახვისას (store) import_index-ით იმპორტის სიაშიც „შენახულია“ ეწერება.
+     */
+    public function edit(Request $request, int $index)
+    {
+        $result = session('ks_qimport.result');
+        $item   = $result['items'][$index] ?? null;
+        if (! $item) {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე JSON.']);
+        }
+        if ($item['status'] === 'saved') {
+            return redirect()->route('admin.questions.edit', $item['saved_id']);
+        }
+
+        $draft = new QuestionTemplate($item['attrs']); // არ ინახება — მხოლოდ ფორმის შესავსებად
+
+        return app(QuestionTemplateController::class)->create($request)
+            ->with('template', $draft)
+            ->with('importIndex', $index);
+    }
+
     public function clear()
     {
         session()->forget(['ks_qimport.json', 'ks_qimport.text', 'ks_qimport.result', 'ks_qimport.defaults']);

@@ -119,7 +119,7 @@
     <div class="ks-page-head">
         <div>
             <div class="ks-eyebrow"><a href="{{ route('admin.questions.index') }}" style="color:inherit;text-decoration:none;">← კითხვები</a></div>
-            <h1 class="ks-page-title">{{ $template ? 'შაბლონის რედაქტირება' : 'ახალი შაბლონი' }}</h1>
+            <h1 class="ks-page-title">{{ $template?->exists ? 'შაბლონის რედაქტირება' : (isset($importIndex) ? 'იმპორტირებული კითხვა — რედაქტირება' : 'ახალი შაბლონი') }}</h1>
         </div>
     </div>
 
@@ -127,10 +127,11 @@
 
         {{-- ──── FORM ──── --}}
         <form method="POST"
-              action="{{ $template ? route('admin.questions.update', $template) : route('admin.questions.store') }}"
+              action="{{ $template?->exists ? route('admin.questions.update', $template) : route('admin.questions.store') }}"
               id="mainForm">
             @csrf
-            @if($template) @method('PUT') @endif
+            @if($template?->exists) @method('PUT') @endif
+                @isset($importIndex)<input type="hidden" name="import_index" value="{{ $importIndex }}">@endisset
 
             @if($group ?? null)
             <input type="hidden" name="question_group_id" value="{{ $group->id }}">
@@ -842,7 +843,7 @@
             </div>
 
 <div class="form-actions">
-                <button type="submit" class="btn-save">{{ $template ? '↺ განახლება' : '✓ შენახვა' }}</button>
+                <button type="submit" class="btn-save">{{ $template?->exists ? '↺ განახლება' : '✓ შენახვა' }}</button>
                 <a href="{{ route('admin.questions.index') }}" class="btn-cancel">გაუქმება</a>
             </div>
         </form>

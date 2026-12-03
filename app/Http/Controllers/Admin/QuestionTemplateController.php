@@ -210,7 +210,21 @@ class QuestionTemplateController extends Controller
             $data['question_group_id'] = $group->id;
         }
 
-        QuestionTemplate::create($data);
+        $created = QuestionTemplate::create($data);
+
+        // JSON იმპორტიდან „რედაქტირებით“ გახსნილი კითხვა — იმპორტის სიაში „შენახულია“ ეწეროს და იქ დავბრუნდეთ
+        if ($request->filled('import_index')) {
+            $i = (int) $request->input('import_index');
+            $result = session('ks_qimport.result');
+            if (isset($result['items'][$i])) {
+                $result['items'][$i]['status']   = 'saved';
+                $result['items'][$i]['saved_id'] = $created->id;
+                session(['ks_qimport.result' => $result]);
+                return redirect()->route('admin.questions.import.index')
+                    ->with('success', "კითხვა შეინახა (#{$created->id})")->withFragment('qi-item-' . $i);
+            }
+        }
+
         return redirect()->route('admin.questions.index')->with('success', 'შაბლონი დაემატა');
     }
 

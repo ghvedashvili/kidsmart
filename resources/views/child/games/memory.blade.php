@@ -135,8 +135,13 @@ h1 { margin: 0; font-family:'Fredoka One',cursive; font-size: 1.15rem; color: #1
 .timePlus { color: #1E8A4C !important; }
 #btnArea .btn { border-color: #ECE9E4 !important; box-shadow: none !important; transition: background-color .15s, border-color .15s, box-shadow .15s; }
 /* მონსტრები ემოჯების ნაცვლად */
-#btnArea .btn img { width: 86%; height: 86%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
-#btnArea .btn { max-width: 66px; }
+#btnArea .btn img { width: 94%; height: 94%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; flex: none; }
+/* რგოლი ყოველთვის წრეა: ზომა (--cell) JS-ით ითვლება ეკრანიდან, სიგანეც და სიმაღლეც ერთი და იგივე px —
+   aspect-ratio-ზე აღარ ვართ დამოკიდებული (ძველ iPhone-ზე წელავდა). მონსტრი მთელ რგოლს ავსებს. */
+#btnArea { grid-template-columns: repeat(4, var(--cell, 62px)); grid-auto-rows: var(--cell, 62px); width: auto; gap: 8px; }
+#btnArea .btn { width: var(--cell, 62px) !important; height: var(--cell, 62px) !important; max-width: none !important; min-width: 0; aspect-ratio: auto; box-sizing: border-box; padding: 0; overflow: visible; flex: none; }
+/* რკალი მხოლოდ მონიშვნისას ჩანს — მანამდე მონსტრი თავისუფლად დგას */
+#btnArea .btn:not(.sel):not(.ok) { border-color: transparent !important; background: transparent !important; }
 #hintBtn img { width: 34px; height: 34px; object-fit: contain; pointer-events: none; }
 #startScreen .mem-icon img { display: block; margin: 0 auto; }
 /* მონიშნული მონსტრი და ნაპოვნი წყვილი */
@@ -253,6 +258,20 @@ startGameBtn.addEventListener('click', function() {
         .set([btnArea, '.timeTxt'], {autoAlpha: 1})
         .set('.btn', {border: '3px solid #bbf7d0'});
 });
+
+// რგოლის ზომა: 4×4 ბადე უნდა ჩაეტიოს კონტეინერში (ზემოთ წარწერა, ქვემოთ დრო და ღილაკები)
+function fitMemCells() {
+    var c = document.getElementById('container');
+    if (!c) return;
+    var gap = 8;
+    var byW = (c.clientWidth - 40 - 3 * gap) / 4;
+    var byH = (c.clientHeight - 124 - 3 * gap) / 4;
+    var cell = Math.max(44, Math.floor(Math.min(byW, byH, 92)));
+    document.getElementById('btnArea').style.setProperty('--cell', cell + 'px');
+}
+fitMemCells();
+window.addEventListener('resize', fitMemCells);
+window.addEventListener('orientationchange', function () { setTimeout(fitMemCells, 150); });
 
 function monImg(n) { return '<img src="' + window.MON_BASE + '/m' + n + '.png" alt="" draggable="false">'; }
 // სურათები წინასწარ ჩავტვირთოთ, რომ რაუნდებს შორის არ ციმციმებდეს

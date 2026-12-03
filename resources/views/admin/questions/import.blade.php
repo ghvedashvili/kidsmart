@@ -204,6 +204,7 @@
                     <span class="qi-pill error">✕ შეცდომა</span>
                 @else
                     <span class="qi-pill {{ $__st }}">{{ $__st === 'ok' ? '✓ მზადაა' : '⚠ გადახედე' }}</span>
+                    <a href="{{ route('admin.questions.import.edit', $__it['index']) }}" class="ks-btn ks-btn-ghost ks-btn-sm" title="სრულ ფორმაში გაიხსნება — ბაზაში შენახვამდე შეგიძლია შეცვალო"><i class="bi bi-pencil"></i> რედაქტირება</a>
                     <button type="submit" name="edit" value="{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" onclick="qiOnly({{ $__it['index'] }})">შენახვა და რედაქტირება</button>
                 @endif
             </div>
@@ -329,7 +330,7 @@
         try { var v = Function('MF', 'return (' + e + ');')(MF); return Number.isFinite(v) ? { v: v } : { err: 'შეცდომა' }; }
         catch (_) { return { err: 'ფორმულა დაუმთავრებელია' }; }
     }
-    document.querySelectorAll('.qi-fx').forEach(function (box) {
+    function initFx(box) {
         var inp = box.querySelector('.qi-fx-in'), res = box.querySelector('.qi-fx-res');
         var vals = {}, opts = [];
         try { vals = JSON.parse(box.getAttribute('data-vals') || '{}'); opts = JSON.parse(box.getAttribute('data-opts') || '[]'); } catch (_) {}
@@ -355,6 +356,48 @@
         });
         box.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () { inp.value = b.getAttribute('data-set'); inp.focus(); show(); }; });
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit(); } });
+    }
+    document.querySelectorAll('.qi-fx').forEach(initFx);
+
+    // „გადათვლა“ — გვერდი აღარ გადაიტვირთება: სერვერი ითვლის, ვცვლით მხოლოდ ამ ერთ კითხვას და ჯამურ მონაცემებს
+    document.querySelectorAll('form[id^="qiF"]').forEach(function (f) {
+        f.addEventListener('submit', function (e) {
+            if (!window.fetch || !window.DOMParser) return; // ძველი ბრაუზერი — ჩვეულებრივი გაგზავნა
+            e.preventDefault();
+            var i = f.querySelector('input[name="index"]').value;
+            var art = document.getElementById('qi-item-' + i);
+            var btn = art && art.querySelector('button[form="' + f.id + '"]');
+            var inp = art && art.querySelector('input[form="' + f.id + '"]');
+            if (!art) { f.submit(); return; }
+            var fd = new FormData(f);
+            if (inp) fd.set('formula', inp.value);
+            var old = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> ითვლება…'; }
+            art.style.opacity = '.6';
+            fetch(f.action, { method: 'POST', body: fd, headers: { 'Accept': 'text/html' }, credentials: 'same-origin' })
+                .then(function (r) { return r.text(); })
+                .then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var err = doc.querySelector('.ks-note[style*="FDE2E2"]');
+                    var fresh = doc.getElementById('qi-item-' + i);
+                    if (err && !fresh) { alert(err.textContent.trim()); return; }
+                    if (!fresh) { location.reload(); return; }
+                    art.replaceWith(fresh);
+                    var sum = document.querySelector('.qi-sum'), nsum = doc.querySelector('.qi-sum');
+                    if (sum && nsum) sum.innerHTML = nsum.innerHTML;
+                    var box = fresh.querySelector('.qi-fx');
+                    if (box) initFx(box);
+                    upd();
+                    if (err) alert(err.textContent.trim());
+                    var ni = fresh.querySelector('.qi-fx-in');
+                    if (ni) { ni.focus(); ni.selectionStart = ni.selectionEnd = ni.value.length; }
+                })
+                .catch(function () { alert('კავშირის შეცდომა — სცადე თავიდან.'); })
+                .finally(function () {
+                    art.style.opacity = '';
+                    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = old; }
+                });
+        });
     });
     // „შენახვა და რედაქტირება“ — მხოლოდ ეს ერთი კითხვა
     window.qiOnly = function (i) {
