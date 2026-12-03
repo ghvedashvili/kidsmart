@@ -8,7 +8,7 @@
         'flagged' => ['გამორთული (შეცდომით)', 'bi-flag', 'მასწავლებლების მიერ შეცდომით მონიშნული კითხვები — ადმინის გასწორებამდე ბავშვებს არ უჩანთ.'],
         'mine'    => ['ჩემი შეტყობინებები', 'bi-person-check', 'კითხვები, რომლებზეც შენ შეატყობინე შეცდომა, და მათი მდგომარეობა.'],
     ];
-    $__topics = $grades->flatMap(fn ($g) => $g->topics->map(fn ($t) => ['id' => $t->id, 'g' => $g->id, 'n' => $t->name]))->values();
+    $__topics = $grades->flatMap(fn ($g) => $g->topics->map(fn ($t) => ['id' => $t->id, 'g' => $g->id, 'n' => $t->name . ($t->is_active ? '' : ' (გამორთული)')]))->values();
 @endphp
 <style>
     .tb-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -66,7 +66,7 @@
             <label for="tbGrade">კლასი</label>
             <select id="tbGrade" name="grade_id" onchange="tbTopics()">
                 <option value="">ყველა</option>
-                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected(($f['grade_id'] ?? '') == $__g->id)>{{ $__g->name }}</option>@endforeach
+                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected(($f['grade_id'] ?? '') == $__g->id)>{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
             </select>
         </div>
         <div>

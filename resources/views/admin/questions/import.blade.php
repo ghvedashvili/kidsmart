@@ -15,6 +15,13 @@
     .qi-item { display: flex; flex-direction: column; gap: 12px; border-left: 0; }
     .qi-item.error { box-shadow: 0 0 0 2px #F5B5B5; } .qi-item.warn { box-shadow: 0 0 0 2px #F5D77A; } .qi-item.ok { box-shadow: 0 0 0 2px #A9E2B8; }
     .qi-item.saved { opacity: .6; }
+    .qi-metaed { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px; border-radius: 14px; background: #FFF9F4; border: 1.5px dashed #FFC49A; }
+    .qi-metaed label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 800; color: #6B625A; margin: 0; }
+    .qi-metaed select { min-width: 0; max-width: 100%; border: 1.5px solid #ECE9E4; border-radius: 10px; padding: 6px 8px; font-family: inherit; font-weight: 600; font-size: 13px; background: #fff; color: #2B2622; }
+    .qi-metaed select:focus { outline: none; border-color: #E2590F; }
+    .qi-metaed select.miss { border-color: #E2590F; background: #FFF3EA; }
+    .qi-metaed .grow { flex: 1 1 220px; }
+    .qi-need { font-size: 12px; font-weight: 700; color: #C24A0A; }
     .qi-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .qi-head label { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; margin: 0; cursor: pointer; }
     .qi-head input[type=checkbox] { width: 22px; height: 22px; accent-color: #C24A0A; flex-shrink: 0; }
@@ -159,7 +166,9 @@
         <div class="ks-note" style="background:#FDE2E2;color:#A12626;font-weight:700;">{{ $result['fatal'] }}</div>
     @else
     @php
-        $__items = collect($result['items']);
+        $__items = collect($result['items'])->where('status', '!=', 'removed');
+        $__qe = route('admin.questions.edit', 987654321); // #ID → ბმული გაფრთხილებებში
+        $__link = fn ($m) => preg_replace_callback('/#(\d+)/', fn ($x) => '<a href="' . str_replace('987654321', $x[1], $__qe) . '" target="_blank" rel="noopener">#' . $x[1] . '</a>', e($m));
         $__cnt = fn($s) => $__items->where('status', $s)->count();
     @endphp
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
@@ -184,15 +193,20 @@
     <form method="POST" action="{{ route('admin.questions.import.save') }}" style="display:flex;flex-direction:column;gap:12px;" id="qiSaveForm">
         @csrf
         @foreach($result['items'] as $__it)
+        @continue($__it['status'] === 'removed')
         @php
             $__st = $__it['status'];
+            // თემა / თემატიკა / დონე — სამივე უნდა იყოს არჩეული, რომ შენახვა გამოჩნდეს
+            $__a = $__it['attrs'];
+            $__missing = array_keys(array_filter(['თემა' => empty($__a['topic_id']), 'თემატიკა' => empty($__a['theme_id']), 'დონე' => empty($__a['difficulty'])]));
+            $__ready = ! $__missing;
             $__tpl = e($__it['attrs']['template_text']);
             $__tpl = preg_replace('/\{\{\s*(\w+)\s*\}\}/u', '<code>$1</code>', $__tpl);
         @endphp
         <article class="ks-card qi-item {{ $__st }}" id="qi-item-{{ $__it['index'] }}">
             <div class="qi-head">
                 <label>
-                    <input type="checkbox" name="pick[]" value="{{ $__it['index'] }}" @checked($__st === 'ok') @disabled(in_array($__st, ['error', 'saved']))>
+                    <input type="checkbox" name="pick[]" value="{{ $__it['index'] }}" @checked($__st === 'ok' && $__ready) @disabled(in_array($__st, ['error', 'saved']) || ! $__ready)>
                     <span style="display:flex;flex-direction:column;min-width:0;">
                         <span class="qi-title">{{ $__it['label'] }}</span>
                         <span class="qi-meta">{{ $__it['grade'] ?? 'კლასი ?' }} · {{ $__it['topic'] ?? 'თემა ?' }}{{ $__it['theme'] ? ' · ' . $__it['theme'] : '' }} · დონე {{ $__it['attrs']['difficulty'] ?: '?' }} · {{ ['numeric' => '4 ვარიანტი', 'numeric_input' => 'ჩაწერა', 'text' => 'ტექსტური'][$__it['attrs']['answer_type']] ?? $__it['attrs']['answer_type'] }}{{ $__it['attrs']['is_olympiad'] ? ' · ოლიმპიადა' : '' }}</span>
@@ -200,14 +214,47 @@
                 </label>
                 @if($__st === 'saved')
                     <a href="{{ route('admin.questions.edit', $__it['saved_id']) }}" class="qi-pill saved" style="text-decoration:none;">შენახულია #{{ $__it['saved_id'] }} →</a>
-                @elseif($__st === 'error')
+                    <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" onclick="return confirm('კითხვა #{{ $__it['saved_id'] }} ბაზიდან წაიშლება (აღდგენა შესაძლებელია „წაშლილების“ სიიდან). გავაგრძელო?')"><i class="bi bi-trash"></i> წაშლა</button>
+                @elseif($__st === 'error' && $__ready)
                     <span class="qi-pill error">✕ შეცდომა</span>
+                    <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" title="სიიდან ამოღება"><i class="bi bi-trash"></i> წაშლა</button>
+                @elseif(! $__ready)
+                    <span class="qi-need">აირჩიე {{ implode(', ', $__missing) }} — მერე გამოჩნდება შენახვა</span>
+                    <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" title="სიიდან ამოღება — არ შეინახება" onclick="return confirm('ეს კითხვა სიიდან ამოვიღო? (ბაზაში არ შეინახება)')"><i class="bi bi-trash"></i> წაშლა</button>
                 @else
                     <span class="qi-pill {{ $__st }}">{{ $__st === 'ok' ? '✓ მზადაა' : '⚠ გადახედე' }}</span>
                     <a href="{{ route('admin.questions.import.edit', $__it['index']) }}" class="ks-btn ks-btn-ghost ks-btn-sm" title="სრულ ფორმაში გაიხსნება — ბაზაში შენახვამდე შეგიძლია შეცვალო"><i class="bi bi-pencil"></i> რედაქტირება</a>
                     <button type="submit" name="edit" value="{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" onclick="qiOnly({{ $__it['index'] }})">შენახვა და რედაქტირება</button>
+                    <button type="submit" form="qiR{{ $__it['index'] }}" class="ks-btn ks-btn-ghost ks-btn-sm" style="color:#A12626;" title="სიიდან ამოღება — არ შეინახება" onclick="return confirm('ეს კითხვა სიიდან ამოვიღო? (ბაზაში არ შეინახება)')"><i class="bi bi-trash"></i> წაშლა</button>
                 @endif
             </div>
+
+            @if($__st !== 'saved')
+            <div class="qi-metaed">
+                <label class="grow">თემა
+                    <select name="topic_id" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['topic_id']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">— აირჩიე —</option>
+                        @foreach($topics->groupBy(fn ($t) => $t->grade?->name ?? '—') as $__gn => $__gt)
+                        <optgroup label="{{ $__gn }}">
+                            @foreach($__gt as $__t)<option value="{{ $__t->id }}" @selected(($__a['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}{{ $__t->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
+                        </optgroup>
+                        @endforeach
+                    </select>
+                </label>
+                <label>თემატიკა
+                    <select name="theme_id" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['theme_id']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">— აირჩიე —</option>
+                        @foreach($themes as $__th)<option value="{{ $__th->id }}" @selected(($__a['theme_id'] ?? null) == $__th->id)>{{ $__th->icon }} {{ $__th->name }}</option>@endforeach
+                    </select>
+                </label>
+                <label>დონე
+                    <select name="difficulty" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['difficulty']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">—</option>
+                        @for($__d = 1; $__d <= 5; $__d++)<option value="{{ $__d }}" @selected((int) ($__a['difficulty'] ?? 0) === $__d)>{{ $__d }}</option>@endfor
+                    </select>
+                </label>
+            </div>
+            @endif
 
             @if($__it['original'])<div class="qi-meta"><b>ორიგინალი:</b> {{ $__it['original'] }}</div>@endif
             <div class="qi-tpl">{!! $__tpl !!}<div class="qi-meta" style="margin-top:6px;">ფორმულა: <b>{{ $__it['attrs']['correct_formula'] }}</b>@if($__it['stats']) · გენერაცია {{ $__it['stats']['ok'] }}/{{ $__it['stats']['runs'] }} · {{ $__it['stats']['distinct'] }} განსხვავებული პასუხი @endif</div></div>
@@ -249,7 +296,7 @@
             @if($__it['errors'] || $__it['warnings'] || $__it['notes'])
             <ul class="qi-list">
                 @foreach($__it['errors'] as $__m)<li class="e">✕ {{ $__m }}</li>@endforeach
-                @foreach($__it['warnings'] as $__m)<li class="w">⚠ {{ $__m }}</li>@endforeach
+                @foreach($__it['warnings'] as $__m)<li class="w">⚠ {!! $__link($__m) !!}</li>@endforeach
                 @foreach($__it['notes'] as $__m)<li class="n">{{ $__m }}</li>@endforeach
             </ul>
             @endif
@@ -284,7 +331,13 @@
         </div>
     </form>
     @foreach($result['items'] as $__it)
-        @if($__it['status'] !== 'saved')
+        @if($__it['status'] !== 'removed')
+        <form id="qiR{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.remove', $__it['index']) }}" hidden>@csrf</form>
+        @endif
+        @if(! in_array($__it['status'], ['saved', 'removed'], true))
+        <form id="qiM{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.meta') }}" hidden>@csrf<input type="hidden" name="index" value="{{ $__it['index'] }}"></form>
+        @endif
+        @if(! in_array($__it['status'], ['saved', 'removed'], true))
         <form id="qiF{{ $__it['index'] }}" method="POST" action="{{ route('admin.questions.import.formula') }}" hidden>@csrf<input type="hidden" name="index" value="{{ $__it['index'] }}"></form>
         @endif
     @endforeach
@@ -360,7 +413,7 @@
     document.querySelectorAll('.qi-fx').forEach(initFx);
 
     // „გადათვლა“ — გვერდი აღარ გადაიტვირთება: სერვერი ითვლის, ვცვლით მხოლოდ ამ ერთ კითხვას და ჯამურ მონაცემებს
-    document.querySelectorAll('form[id^="qiF"]').forEach(function (f) {
+    document.querySelectorAll('form[id^="qiF"], form[id^="qiM"]').forEach(function (f) {
         f.addEventListener('submit', function (e) {
             if (!window.fetch || !window.DOMParser) return; // ძველი ბრაუზერი — ჩვეულებრივი გაგზავნა
             e.preventDefault();
@@ -389,7 +442,7 @@
                     if (box) initFx(box);
                     upd();
                     if (err) alert(err.textContent.trim());
-                    var ni = fresh.querySelector('.qi-fx-in');
+                    var ni = f.id.indexOf('qiF') === 0 ? fresh.querySelector('.qi-fx-in') : null;
                     if (ni) { ni.focus(); ni.selectionStart = ni.selectionEnd = ni.value.length; }
                 })
                 .catch(function () { alert('კავშირის შეცდომა — სცადე თავიდან.'); })

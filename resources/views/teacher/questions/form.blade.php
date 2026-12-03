@@ -9,7 +9,7 @@
     $__mode = old('mode', $td['mode'] ?? ($question->answer_type === 'numeric_input' ? 'input' : 'choice'));
     $__wrong = old('wrong', $td['wrong'] ?? []);
     $__auto = old('auto', $__edit ? (int) ($td['auto'] ?? 1) : 1);
-    $__gradeData = $grades->mapWithKeys(fn($g) => [$g->id => ['max' => (int) ($g->max_level ?: 3), 'topics' => $g->topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values()]]);
+    $__gradeData = $grades->mapWithKeys(fn($g) => [$g->id => ['max' => (int) ($g->max_level ?: 3), 'topics' => $g->topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name . ($t->is_active ? '' : ' (გამორთული)')])->values()]]);
 @endphp
 <style>
     .tqf { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
@@ -185,7 +185,7 @@
                         <div>
                             <label class="tqf-lbl" for="tqGrade">კლასი</label>
                             <select id="tqGrade" name="grade_id" class="tqf-sel">
-                                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected($__gradeId == $__g->id)>{{ $__g->name }}</option>@endforeach
+                                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected($__gradeId == $__g->id)>{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
                             </select>
                         </div>
                         <div>

@@ -65,8 +65,8 @@ class TeacherBankController extends Controller
             'flagged' => QuestionTemplate::where('review_status', QuestionTemplate::REVIEW_FLAGGED)->count(),
             'mine'    => QuestionTemplate::where('flagged_by', auth()->id())->count(),
         ];
-        $grades = Grade::where('is_active', true)->orderBy('number')
-            ->with(['topics' => fn ($t) => $t->where('is_active', true)->orderBy('sequence')])->get();
+        $grades = Grade::orderByDesc('is_active')->orderBy('number') // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
+            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get(); // გამორთული თემებიც (წარწერით)
 
         return view('teacher.bank.index', compact('questions', 'preview', 'counts', 'grades', 'view', 'f'));
     }

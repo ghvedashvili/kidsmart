@@ -140,17 +140,13 @@ class TeacherQuestionController extends Controller
             'name.max'      => 'თემის სახელი ძალიან გრძელია (მაქს. 100 სიმბოლო).',
         ]);
         $name = preg_replace('/\s+/u', ' ', trim($data['name']));
-        abort_unless(Grade::where('id', $data['grade_id'])->where('is_active', true)->exists(), 422, 'ეს კლასი გამორთულია.');
 
         $topic = Topic::where('grade_id', $data['grade_id'])->get()
             ->first(fn ($t) => mb_strtolower(trim($t->name)) === mb_strtolower($name));
         $existed = (bool) $topic;
-        if ($topic && ! $topic->is_active) {
-            return response()->json(['message' => 'ასეთი თემა უკვე არსებობს, მაგრამ ადმინმა გამორთო. მიმართე ადმინს.'], 422);
-        }
         $topic ??= Topic::create(['grade_id' => $data['grade_id'], 'name' => $name, 'is_active' => true]);
 
-        return response()->json(['id' => $topic->id, 'name' => $topic->name, 'existed' => $existed]);
+        return response()->json(['id' => $topic->id, 'name' => $topic->name . ($topic->is_active ? '' : ' (გამორთული)'), 'existed' => $existed]);
     }
 
     public function preview(Request $request, TeacherQuestionBuilder $builder)
@@ -243,8 +239,8 @@ class TeacherQuestionController extends Controller
 
     private function formData(QuestionTemplate $q): array
     {
-        $grades = Grade::where('is_active', true)->orderBy('number')
-            ->with(['topics' => fn ($t) => $t->where('is_active', true)->orderBy('sequence')])->get();
+        $grades = Grade::orderByDesc('is_active')->orderBy('number') // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
+            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get(); // გამორთული თემებიც (წარწერით)
         return [
             'question' => $q,
             'td'       => (array) ($q->teacher_data ?? []),

@@ -26,6 +26,12 @@ class TemplateImportService
     /** @var array<string, array{theme:string, var:string, value:string}> stem => info */
     private ?array $valueIndex = null;
 
+    /** @var array<int, array{id:int, words:array, grams:array, sig:string, fx:string, topic:?string}>|null  არსებული კითხვები შედარებისთვის */
+    private ?array $dupIndex = null;
+
+    /** @var array<int, array{words:array, grams:array, sig:string, fx:string}>  ამავე JSON-ის უკვე შემოწმებული კითხვები */
+    private array $batch = [];
+
     // ─────────────────────────── JSON → items ───────────────────────────
 
     /** @return array{items: array, skipped: array, fatal: ?string} */
@@ -43,6 +49,7 @@ class TemplateImportService
             return ['items' => [], 'skipped' => [], 'fatal' => 'JSON-ში კითხვები ვერ მოიძებნა (საჭიროა "questions" სია).'];
         }
         $items = [];
+        $this->batch = [];
         foreach (array_values($list) as $i => $q) {
             $items[] = $this->check(is_array($q) ? $q : [], $i, $defaults);
         }
@@ -346,14 +353,9 @@ class TemplateImportService
             }
         }
 
-        // ── დუბლიკატი ──
-        if ($topic && $text !== '') {
-            $norm = fn ($s) => preg_replace('/\s+/u', ' ', trim(preg_replace('/\{\{\s*\w+\s*\}\}|\d+/u', '', mb_strtolower($s))));
-            $mine = $norm($text);
-            foreach (QuestionTemplate::where('topic_id', $topic->id)->get(['id', 'template_text']) as $ex) {
-                similar_text($mine, $norm((string) $ex->template_text), $pct);
-                if ($pct >= 85) { $warnings[] = 'ძალიან ჰგავს არსებულ კითხვას #' . $ex->id . ' (' . round($pct) . '%) — შესაძლოა დუბლიკატია.'; break; }
-            }
+        // ── დუბლიკატი: იდენტური ან ძალიან მსგავსი კითხვა (ყველა თემაში + ამავე JSON-ში) ──
+        if ($text !== '') {
+            foreach ($this->duplicates($text, $formula, $index) as $m) $warnings[] = $m;
         }
 
         // ოსტატის („ტექსტიდან“) შენიშვნები — მხოლოდ მანამ, სანამ ფორმულა ხელით არ შეცვლილა
@@ -382,6 +384,85 @@ class TemplateImportService
     }
 
     // ─────────────────────────── დამხმარეები ───────────────────────────
+
+    // ─────────────────────────── დუბლიკატების ძებნა ───────────────────────────
+
+    /** ტექსტის „ჩონჩხი“: პატარა ასოები, ცვლადები/რიცხვები/პუნქტუაცია გარეშე */
+    public static function skeleton(string $text): string
+    {
+        $t = mb_strtolower($text);
+        $t = preg_replace('/\{\{\s*\w+\s*\}\}/u', ' ', $t);   // {{A}}
+        $t = preg_replace('/[\d\p{P}\p{S}]+/u', ' ', $t);          // რიცხვები, ნიშნები
+        return trim(preg_replace('/\s+/u', ' ', $t));
+    }
+
+    /** შედარების მონაცემი: სიტყვები, ასო-წყვილები, ჩონჩხი, ფორმულა (ცვლადის სახელების გარეშე) */
+    private static function fingerprint(string $text, ?string $formula): array
+    {
+        $sig = self::skeleton($text);
+        $words = array_fill_keys(array_filter(explode(' ', $sig), fn ($w) => mb_strlen($w) > 1), true);
+        $chars = mb_str_split(str_replace(' ', '', $sig));
+        $grams = [];
+        for ($i = 0, $n = count($chars) - 1; $i < $n; $i++) $grams[$chars[$i] . $chars[$i + 1]] = ($grams[$chars[$i] . $chars[$i + 1]] ?? 0) + 1;
+        $fx = preg_replace('/\s+/', '', preg_replace('/[A-Za-z_]\w*/', 'v', (string) $formula));
+        return ['words' => $words, 'grams' => $grams, 'sig' => $sig, 'fx' => $fx];
+    }
+
+    /** 0–100: სიტყვების დამთხვევა (Jaccard) და ასო-წყვილების დამთხვევა (Dice) — უდიდესი */
+    private static function similarity(array $a, array $b): float
+    {
+        if ($a['sig'] === '' || $b['sig'] === '') return 0;
+        if ($a['sig'] === $b['sig']) return 100;
+        $wa = $a['words']; $wb = $b['words'];
+        $inter = count(array_intersect_key($wa, $wb));
+        $union = count($wa + $wb);
+        $jac = $union ? $inter / $union : 0;
+        if ($jac < 0.35) return round($jac * 100, 1); // აშკარად სხვაა — ძვირ შედარებას არ ვაკეთებთ
+        $common = 0;
+        foreach ($a['grams'] as $g => $c) if (isset($b['grams'][$g])) $common += min($c, $b['grams'][$g]);
+        $total = array_sum($a['grams']) + array_sum($b['grams']);
+        $dice = $total ? 2 * $common / $total : 0;
+        return round(max($jac, $dice) * 100, 1);
+    }
+
+    /** @return string[] გაფრთხილებები: იდენტური / ძალიან მსგავსი არსებული ან ამავე JSON-ის კითხვა */
+    private function duplicates(string $text, ?string $formula, int $index): array
+    {
+        if ($this->dupIndex === null) {
+            $this->dupIndex = [];
+            foreach (QuestionTemplate::with('topic.grade:id,name')->get(['id', 'topic_id', 'template_text', 'correct_formula']) as $ex) {
+                $this->dupIndex[] = ['id' => $ex->id, 'topic' => trim(($ex->topic?->grade?->name ?? '') . ' · ' . ($ex->topic?->name ?? ''), ' ·')]
+                    + self::fingerprint((string) $ex->template_text, $ex->correct_formula);
+            }
+        }
+        $me = self::fingerprint($text, $formula);
+        $out = [];
+
+        $best = null;
+        foreach ($this->dupIndex as $ex) {
+            $p = self::similarity($me, $ex);
+            if ($p >= 80 && (! $best || $p > $best[0] || ($p === $best[0] && $ex['fx'] === $me['fx']))) $best = [$p, $ex];
+        }
+        if ($best) {
+            [$p, $ex] = $best;
+            $same = $p >= 100 && $ex['fx'] === $me['fx'];
+            $out[] = ($same ? 'იდენტურია არსებული კითხვისა #' : 'ძალიან ჰგავს არსებულ კითხვას #') . $ex['id']
+                . ($same ? '' : ' (' . round($p) . '%)') . ($ex['topic'] ? ' — ' . $ex['topic'] : '')
+                . ($same ? ' — ტექსტიც და ფორმულაც ერთნაირია, ალბათ დუბლიკატია.' : ($ex['fx'] === $me['fx'] ? ' — ფორმულაც ერთნაირია, შესაძლოა დუბლიკატია.' : ' — შეამოწმე, დუბლიკატი ხომ არ არის.'));
+        }
+
+        foreach ($this->batch as $j => $other) {
+            if ($j === $index) continue;
+            $p = self::similarity($me, $other);
+            if ($p >= 80) {
+                $out[] = ($p >= 100 && $other['fx'] === $me['fx'] ? 'იდენტურია' : 'ძალიან ჰგავს (' . round($p) . '%)') . ' ამავე JSON-ის კითხვა №' . ($j + 1) . '-ს.';
+                break;
+            }
+        }
+        $this->batch[$index] = $me;
+
+        return $out;
+    }
 
     private function tryGenerate(array $attrs, ?Theme $theme): array
     {

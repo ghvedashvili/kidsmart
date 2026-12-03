@@ -91,6 +91,9 @@ class QuestionImportController extends Controller
         if (! $result || ! isset($list[$i]) || ! isset($result['items'][$i])) {
             return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე.']);
         }
+        if (($result['items'][$i]['status'] ?? null) === 'removed') {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'ეს კითხვა სიიდან ამოღებულია.']);
+        }
         if (($result['items'][$i]['status'] ?? null) === 'saved') {
             return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'ეს კითხვა უკვე შენახულია — ფორმულა მის რედაქტირების გვერდზე შეცვალე.']);
         }
@@ -100,6 +103,40 @@ class QuestionImportController extends Controller
         $json = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 
         $result['items'][$i] = $svc->check($list[$i], $i, session('ks_qimport.defaults', []));
+        session(['ks_qimport.json' => $json, 'ks_qimport.result' => $result]);
+
+        return redirect()->route('admin.questions.import.index')->withFragment('qi-item-' . $i);
+    }
+
+    /** თემა / თემატიკა / დონე — იქვე, კითხვაზე არჩევით (JSON-ში თუ არ წერია ან შესაცვლელია) */
+    public function meta(Request $request, TemplateImportService $svc)
+    {
+        $data = $request->validate([
+            'index'      => 'required|integer|min:0',
+            'topic_id'   => 'nullable|integer|exists:topics,id',
+            'theme_id'   => 'nullable|integer|exists:themes,id',
+            'difficulty' => 'nullable|integer|min:1|max:5',
+        ]);
+        $i = (int) $data['index'];
+        $result = session('ks_qimport.result');
+        [$decoded, $list] = $this->sessionQuestions();
+        if (! $result || ! isset($list[$i]) || ! isset($result['items'][$i]) || in_array($result['items'][$i]['status'] ?? null, ['saved', 'removed'], true)) {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე.']);
+        }
+
+        $q = is_array($list[$i]) ? $list[$i] : [];
+        if (! empty($data['topic_id'])) { $q['topic_id'] = (int) $data['topic_id']; unset($q['topic'], $q['grade'], $q['grade_id']); }
+        else { unset($q['topic_id'], $q['topic']); }
+        if (! empty($data['theme_id'])) { $q['theme_id'] = (int) $data['theme_id']; unset($q['theme']); }
+        else { unset($q['theme_id'], $q['theme']); }
+        if (! empty($data['difficulty'])) $q['difficulty'] = (int) $data['difficulty'];
+        else unset($q['difficulty']);
+        $list[$i] = $q;
+
+        if (is_array($decoded) && isset($decoded['questions'])) $decoded['questions'] = $list; else $decoded = $list;
+        $json = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        $result['items'][$i] = $svc->check($list[$i], $i, []);
         session(['ks_qimport.json' => $json, 'ks_qimport.result' => $result]);
 
         return redirect()->route('admin.questions.import.index')->withFragment('qi-item-' . $i);
@@ -134,7 +171,7 @@ class QuestionImportController extends Controller
         $activate = $request->boolean('activate', true);
         foreach (array_unique($data['pick']) as $i) {
             $item = $result['items'][$i] ?? null;
-            if (! $item || in_array($item['status'], ['error', 'saved'], true)) { $skipped++; continue; }
+            if (! $item || in_array($item['status'], ['error', 'saved', 'removed'], true)) { $skipped++; continue; }
             $attrs = $item['attrs'];
             $attrs['is_active'] = $activate && ! isset($data['edit']);
             $saved[$i] = QuestionTemplate::create($attrs)->id;
@@ -164,7 +201,7 @@ class QuestionImportController extends Controller
     {
         $result = session('ks_qimport.result');
         $item   = $result['items'][$index] ?? null;
-        if (! $item) {
+        if (! $item || $item['status'] === 'removed') {
             return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე JSON.']);
         }
         if ($item['status'] === 'saved') {
@@ -176,6 +213,28 @@ class QuestionImportController extends Controller
         return app(QuestionTemplateController::class)->create($request)
             ->with('template', $draft)
             ->with('importIndex', $index);
+    }
+
+    /**
+     * „წაშლა“ იმპორტის სიიდან: შეუნახავი — უბრალოდ ქრება სიიდან (არ შეინახება);
+     * უკვე შენახული — ბაზიდანაც იშლება (soft delete — აღდგენა „წაშლილებიდან“).
+     */
+    public function remove(Request $request, int $index)
+    {
+        $result = session('ks_qimport.result');
+        if (! isset($result['items'][$index])) {
+            return redirect()->route('admin.questions.import.index')->withErrors(['json' => 'შემოწმების შედეგი ვადაგასულია — თავიდან შეამოწმე JSON.']);
+        }
+        $item = $result['items'][$index];
+        $msg  = 'კითხვა ამოღებულია სიიდან.';
+        if ($item['status'] === 'saved' && ! empty($item['saved_id'])) {
+            QuestionTemplate::find($item['saved_id'])?->delete();
+            $msg = "კითხვა #{$item['saved_id']} წაიშალა (აღდგენა შესაძლებელია „წაშლილების“ სიიდან).";
+        }
+        $result['items'][$index]['status'] = 'removed';
+        session(['ks_qimport.result' => $result]);
+
+        return redirect()->route('admin.questions.import.index')->with('success', $msg)->withFragment('results');
     }
 
     public function clear()

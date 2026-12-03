@@ -339,6 +339,8 @@ Route::middleware(['auth', 'admin', 'role.permission'])->group(function () {
     Route::post('/admin/questions/import/draft',       [\App\Http\Controllers\Admin\QuestionImportController::class, 'draft'])->name('admin.questions.import.draft');
     Route::post('/admin/questions/import/save',        [\App\Http\Controllers\Admin\QuestionImportController::class, 'save'])->name('admin.questions.import.save');
     Route::get('/admin/questions/import/edit/{index}', [\App\Http\Controllers\Admin\QuestionImportController::class, 'edit'])->whereNumber('index')->name('admin.questions.import.edit');
+    Route::post('/admin/questions/import/meta',        [\App\Http\Controllers\Admin\QuestionImportController::class, 'meta'])->name('admin.questions.import.meta');
+    Route::post('/admin/questions/import/remove/{index}', [\App\Http\Controllers\Admin\QuestionImportController::class, 'remove'])->whereNumber('index')->name('admin.questions.import.remove');
     Route::get('/admin/questions/import/clear',        [\App\Http\Controllers\Admin\QuestionImportController::class, 'clear'])->name('admin.questions.import.clear');
     // ადმინის პირადი ჩანაწერები (მხოლოდ ადმინი — კონტროლერი ამოწმებს)
     Route::post('/admin/notes',        [\App\Http\Controllers\Admin\AdminNoteController::class, 'save'])->name('admin.notes.save');
