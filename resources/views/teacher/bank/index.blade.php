@@ -51,6 +51,14 @@
     </div>
 
     @if(session('success'))<div class="tq-flash" role="status">{{ session('success') }}</div>@endif
+    @php $__sortN = \Illuminate\Support\Facades\Schema::hasColumn('grades', 'is_sorting') ? \App\Models\QuestionTemplate::whereHas('topic.grade', fn ($g) => $g->where('is_sorting', true))->count() : 0; @endphp
+    @if($__sortN)
+    <a href="{{ route('teacher.sort.index') }}" class="tq-card" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#C24A0A;background:#FFF3EA;border-color:#FFD9BF;font-weight:800;padding:12px 16px;">
+        <i class="bi bi-inboxes" style="font-size:20px;"></i>
+        <span style="flex:1;">დასახარისხებელი: {{ $__sortN }} კითხვა ელოდება სწორ კლასში გადატანას</span>
+        <i class="bi bi-chevron-right"></i>
+    </a>
+    @endif
 
     <div class="tb-tabs" role="tablist">
         @foreach($__views as $__k => [$__l, $__i])

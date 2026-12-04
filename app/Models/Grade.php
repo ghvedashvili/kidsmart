@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Grade extends Model
 {
-    protected $fillable = ['number', 'name', 'is_active', 'max_level'];
+    protected $fillable = ['number', 'name', 'is_active', 'is_sorting', 'max_level'];
 
-    protected $casts = ['is_active' => 'boolean', 'max_level' => 'integer'];
+    protected $casts = ['is_active' => 'boolean', 'is_sorting' => 'boolean', 'max_level' => 'integer'];
 
     public const DEFAULT_MAX_LEVEL = 3;
 

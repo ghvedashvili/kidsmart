@@ -42,6 +42,13 @@ class GradeController extends Controller
         return back()->with('success', $grade->name . ($grade->is_active ? ' გააქტიურდა' : ' გაითიშა'));
     }
 
+    /** „დასახარისხებელი“ — ამ კლასის კითხვები მასწავლებელს ცალკე გვერდზე უჩანს გადასატანად */
+    public function toggleSorting(Grade $grade)
+    {
+        $grade->update(['is_sorting' => ! $grade->is_sorting]);
+        return back()->with('success', $grade->name . ($grade->is_sorting ? ' — დასახარისხებელი (მასწავლებლებს უჩანთ გადასატანად)' : ' — აღარ არის დასახარისხებელი'));
+    }
+
     public function destroy(Grade $grade)
     {
         $grade->delete();

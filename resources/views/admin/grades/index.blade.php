@@ -20,6 +20,11 @@
                         <button type="submit" class="ks-switch" role="switch" aria-checked="{{ $grade->is_active ? 'true' : 'false' }}" aria-label="{{ $grade->name }} — აქტიური"></button>
                         <span style="font-size:12px;font-weight:700;">{{ $grade->is_active ? 'აქტიური' : 'გათიშული' }}</span>
                     </form>
+                    <form method="POST" action="{{ route('admin.grades.sorting', $grade) }}" style="display:flex;align-items:center;gap:8px;" title="ჩართვისას ამ კლასის კითხვები მასწავლებლებს „დასახარისხებელში“ უჩანთ, რომ სწორ კლასში გადაიტანონ">
+                        @csrf @method('PATCH')
+                        <button type="submit" class="ks-switch" role="switch" aria-checked="{{ $grade->is_sorting ? 'true' : 'false' }}" aria-label="{{ $grade->name }} — დასახარისხებელი"></button>
+                        <span style="font-size:12px;font-weight:700;">დასახარისხებელი</span>
+                    </form>
                     <span style="flex-grow:1;"></span>
                     <button type="button" class="ks-btn ks-btn-ghost ks-btn-sm" onclick="gradeEdit({{ $grade->id }})">რედ.</button>
                     <form method="POST" action="{{ route('admin.grades.destroy', $grade) }}" style="display:inline;">

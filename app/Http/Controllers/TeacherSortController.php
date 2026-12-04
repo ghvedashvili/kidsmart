@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Grade;
+use App\Models\QuestionTemplate;
+use App\Models\Theme;
+use App\Models\Topic;
+use App\Services\TeacherQuestionBuilder;
+use Illuminate\Http\Request;
+
+/**
+ * დასახარისხებელი: ადმინის მიერ „დასახარისხებლად“ მონიშნული კლასის კითხვები.
+ * მასწავლებელი თითოეულს უთითებს სწორ კლასს / თემას / დონეს და კითხვა იქ გადადის.
+ */
+class TeacherSortController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_unless(in_array(auth()->user()?->role, ['teacher', 'admin'], true), 403, 'ეს გვერდი მასწავლებლებისთვისაა.');
+            return $next($request);
+        });
+    }
+
+    public function index(Request $request)
+    {
+        $search = trim((string) $request->query('search', ''));
+        $sortGrades = Grade::where('is_sorting', true)->orderBy('number')->get();
+
+        $questions = QuestionTemplate::whereHas('topic', fn ($t) => $t->whereIn('grade_id', $sortGrades->pluck('id')))
+            ->with('topic.grade', 'theme')
+            ->when($search !== '', function ($q) use ($search) {
+                if (preg_match('/^#\s*(\d+)$/u', $search, $m)) return $q->where('id', (int) $m[1]);
+                return $q->where(fn ($w) => $w->where('template_text', 'like', "%{$search}%")->orWhere('title', 'like', "%{$search}%")
+                    ->when(ctype_digit($search), fn ($x) => $x->orWhere('id', (int) $search)));
+            })
+            ->orderBy('id')
+            ->paginate(20)->withQueryString();
+
+        $preview = [];
+        foreach ($questions as $q) $preview[$q->id] = $this->sampleText($q);
+
+        // გადასატანი ადგილები: ყველა კლასი, გარდა დასახარისხებლისა (გამორთულიც — წარწერით)
+        $targets = Grade::where('is_sorting', false)->orderByDesc('is_active')->orderBy('number')
+            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get();
+
+        return view('teacher.sort.index', compact('questions', 'preview', 'targets', 'sortGrades', 'search'));
+    }
+
+    public function move(Request $request, QuestionTemplate $question)
+    {
+        abort_unless((bool) $question->topic?->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
+        $data = $request->validate([
+            'topic_id'   => 'required|integer|exists:topics,id',
+            'difficulty' => 'required|integer|min:1|max:5',
+            'note'       => 'nullable|string|max:1000',
+        ], ['topic_id.required' => 'აირჩიე თემა.', 'difficulty.required' => 'აირჩიე დონე.']);
+
+        $topic = Topic::with('grade')->findOrFail($data['topic_id']);
+        abort_if((bool) $topic->grade?->is_sorting, 422, 'აირჩიე სხვა კლასის თემა.');
+        $max = (int) ($topic->grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
+        $difficulty = min((int) $data['difficulty'], $max);
+
+        $from = trim(($question->topic?->grade?->name ?? '') . ' · ' . ($question->topic?->name ?? ''), ' ·');
+        $to   = "{$topic->grade?->name} · {$topic->name} · დონე {$difficulty}";
+        $note = trim((string) ($data['note'] ?? ''));
+
+        $td = (array) ($question->teacher_data ?? []);
+        $td['sorted'] = ['by' => auth()->id(), 'name' => auth()->user()->name, 'at' => now()->toDateTimeString(), 'from' => $from, 'to' => $to];
+        if ($note !== '') $td['teacher_comment'] = $note;
+        $td['history'] = $this->pushHistory($td, 'sorted', "{$from} → {$to}" . ($note !== '' ? "\n" . $note : ''));
+
+        // გადატანილი კითხვა ადმინის დადასტურებას ელოდება — მანამდე ბავშვებს არ უჩანთ
+        $question->forceFill([
+            'topic_id'      => $topic->id,
+            'difficulty'    => $difficulty,
+            'review_status' => QuestionTemplate::REVIEW_PENDING,
+            'submitted_at'  => now(),
+            'is_active'     => false,
+            'teacher_data'  => $td,
+        ])->save();
+        $question->withdrawFromOpenTests();
+
+        $msg = "#{$question->id} გაიგზავნა ადმინთან დასადასტურებლად: {$to}";
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'message' => $msg])
+            : back()->with('success', $msg);
+    }
+
+    /** შენიშვნა / რეკომენდაცია ადმინისთვის — გადატანის გარეშე (ისტორიაში ჩაიწერება, ადმინი განხილვისას ნახავს) */
+    public function note(Request $request, QuestionTemplate $question)
+    {
+        abort_unless((bool) $question->topic?->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
+        $text = trim($request->validate(['note' => 'required|string|max:1000'], ['note.required' => 'ჩაწერე შენიშვნა.'])['note']);
+        $td = (array) ($question->teacher_data ?? []);
+        $td['history'] = $this->pushHistory($td, 'comment', $text);
+        $question->forceFill(['teacher_data' => $td])->saveQuietly();
+
+        $row = ['name' => auth()->user()->name, 'at' => now()->format('d.m.Y H:i'), 'text' => $text];
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'message' => 'შენიშვნა დაემატა.', 'row' => $row])
+            : back()->with('success', 'შენიშვნა დაემატა.');
+    }
+
+    private function pushHistory(array $td, string $event, ?string $text): array
+    {
+        return array_slice(array_merge((array) ($td['history'] ?? []), [[
+            'by' => 'teacher', 'name' => auth()->user()->name, 'at' => now()->toDateTimeString(), 'event' => $event, 'text' => $text,
+        ]]), -30);
+    }
+
+    private function sampleText(QuestionTemplate $q): array
+    {
+        if ($label = TeacherQuestionBuilder::INTERACTIVE[$q->question_type ?? ''] ?? null) {
+            return ['text' => $q->title ?: $label, 'answer' => null];
+        }
+        try {
+            $g = $q->generate($q->theme ?? Theme::first());
+            return ['text' => (string) ($g['question_text'] ?? ''), 'answer' => (string) ($g['correct_answer'] ?? '')];
+        } catch (\Throwable $e) {
+            return ['text' => (string) $q->template_text, 'answer' => null];
+        }
+    }
+}

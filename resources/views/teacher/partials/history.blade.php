@@ -8,6 +8,7 @@
         'flagged'     => ['შეცდომა შეატყობინა', 'bi-flag'],
         'comment'     => ['დაამატა კომენტარი', 'bi-chat-left-text'],
         'resolved'    => ['გაასწორა და ჩართო', 'bi-check2-circle'],
+        'sorted'      => ['დაახარისხა (გადაიტანა)', 'bi-inboxes'],
     ];
     $__hist = array_values(array_filter((array) ($history ?? []), 'is_array'));
 @endphp

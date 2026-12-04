@@ -57,7 +57,13 @@
             <span class="tq-pill r">გამორთულია ბავშვებთან</span>
             <span class="tq-pill">#{{ $__q->id }}{{ $__q->title ? ' · ' . $__q->title : '' }}</span>
             @else
+            @if(!empty($__td['sorted']))
+            <span class="rv-who"><i class="bi bi-inboxes"></i> დაახარისხა: {{ $__td['sorted']['name'] ?? 'მასწავლებელი' }}</span>
+            <span class="tq-pill">#{{ $__q->id }}</span>
+            <span class="tq-pill" title="საიდან">{{ $__td['sorted']['from'] ?? '' }} →</span>
+            @else
             <span class="rv-who"><i class="bi bi-person-badge"></i> {{ $__q->creator?->name ?? 'უცნობი' }}</span>
+            @endif
             <span class="tq-pill">{{ optional($__q->submitted_at)->format('d.m.Y H:i') }}</span>
             @endif
             <span class="tq-pill o">{{ $__q->topic?->grade?->name }} · {{ $__q->topic?->name }}</span>
@@ -93,7 +99,7 @@
 
         <div class="rv-grid">
             <div class="rv-orig">
-                <b style="font-size:13px;color:#6B625A;">{{ $__isFlag ? 'კითხვის შაბლონი' : 'მასწავლებლის კითხვა' }}</b>
+                <b style="font-size:13px;color:#6B625A;">{{ $__isFlag || !empty($__td['sorted']) ? 'კითხვის შაბლონი' : 'მასწავლებლის კითხვა' }}</b>
                 <div class="t">{{ $__td['text'] ?? $__q->template_text }}</div>
                 <div>სწორი: <b>{{ $__td['answer'] ?? '—' }}</b>@if(!empty($__td['wrong'])) · არასწორი: {{ implode(' · ', $__td['wrong']) }}@endif</div>
                 @if(!empty($__td['hint']))<div>მინიშნება: {{ $__td['hint'] }}</div>@endif

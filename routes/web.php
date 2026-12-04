@@ -259,6 +259,10 @@ Route::middleware(['auth'])->prefix('teacher')->name('teacher.')->group(function
     Route::get('/bank/{question}',              [\App\Http\Controllers\TeacherBankController::class, 'show'])->name('bank.show');
     Route::post('/bank/{question}/flag',        [\App\Http\Controllers\TeacherBankController::class, 'flag'])->name('bank.flag');
     Route::post('/bank/{question}/comment',     [\App\Http\Controllers\TeacherBankController::class, 'comment'])->name('bank.comment');
+    // დასახარისხებელი: „დასახარისხებელი“ კლასის კითხვების გადატანა სწორ კლასში / თემაში / დონეზე
+    Route::get('/sort',                         [\App\Http\Controllers\TeacherSortController::class, 'index'])->name('sort.index');
+    Route::post('/sort/{question}',             [\App\Http\Controllers\TeacherSortController::class, 'move'])->name('sort.move');
+    Route::post('/sort/{question}/note',        [\App\Http\Controllers\TeacherSortController::class, 'note'])->name('sort.note');
 });
 
 // /admin entry-point — ნებისმიერი admin-permissioned user შედის (per-page check არ არის)
@@ -304,6 +308,7 @@ Route::middleware(['auth', 'admin', 'role.permission'])->group(function () {
     Route::put('/admin/grades/{grade}',             [GradeController::class, 'update'])->name('admin.grades.update');
     Route::patch('/admin/grades/{grade}/toggle',   [GradeController::class, 'toggleActive'])->name('admin.grades.toggle');
     Route::delete('/admin/grades/{grade}',         [GradeController::class, 'destroy'])->name('admin.grades.destroy');
+    Route::patch('/admin/grades/{grade}/sorting',  [GradeController::class, 'toggleSorting'])->name('admin.grades.sorting');
 
     // თემები
     Route::get('/admin/themes',                      [ThemeController::class, 'index'])->name('admin.themes.index');

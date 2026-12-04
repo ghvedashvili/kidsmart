@@ -12,6 +12,10 @@
     ];
     $__bView = request()->routeIs('teacher.bank.index') ? (request('view') ?: 'all') : (request()->routeIs('teacher.bank.show') ? 'all' : null);
     $__bMine = \App\Models\QuestionTemplate::where('flagged_by', $__tu->id)->where('review_status', \App\Models\QuestionTemplate::REVIEW_FLAGGED)->count();
+    // დასახარისხებელი კლასის კითხვები (თუ ასეთი კლასი ადმინს აქვს მონიშნული)
+    $__sortN = \Illuminate\Support\Facades\Schema::hasColumn('grades', 'is_sorting')
+        ? \App\Models\QuestionTemplate::whereHas('topic.grade', fn ($g) => $g->where('is_sorting', true))->count() : 0;
+    $__sortOn = request()->routeIs('teacher.sort.*');
 @endphp
 <div class="ks-child-shell">
     <aside class="ks-pside" role="navigation" aria-label="მასწავლებლის მენიუ">
@@ -34,6 +38,12 @@
                 @if($__bMine)<span class="ks-pnav-badge tq-badge-soft">{{ $__bMine }}</span>@endif
             </a>
             <a href="{{ route('teacher.bank.index', ['view' => 'flagged']) }}" class="{{ $__bView === 'flagged' ? 'on' : '' }}" @if($__bView === 'flagged') aria-current="page" @endif><i class="bi bi-slash-circle"></i>გამორთული</a>
+            @if($__sortN || $__sortOn)
+            <a href="{{ route('teacher.sort.index') }}" class="{{ $__sortOn ? 'on' : '' }}" @if($__sortOn) aria-current="page" @endif>
+                <i class="bi bi-inboxes"></i>დასახარისხებელი
+                @if($__sortN)<span class="ks-pnav-badge">{{ $__sortN }}</span>@endif
+            </a>
+            @endif
         </div>
         @if($__tu->isAdmin())
         {{-- მხოლოდ ადმინს აქვს რეჟიმებს შორის გადართვა --}}
