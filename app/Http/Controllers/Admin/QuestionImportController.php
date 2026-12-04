@@ -191,11 +191,20 @@ class QuestionImportController extends Controller
 
         $saved = [];
         $skipped = 0;
+        $replaced = 0;
         $activate = $request->boolean('activate', true);
         foreach (array_unique($data['pick']) as $i) {
             $item = $result['items'][$i] ?? null;
             if (! $item || in_array($item['status'], ['error', 'saved', 'removed'], true)) { $skipped++; continue; }
             $attrs = $item['attrs'];
+            // "id"-იანი (ექსპორტიდან დაბრუნებული) — არსებულს ვანაცვლებთ, აქტიურობა რჩება როგორც იყო
+            if (! empty($item['replace_id']) && ($ex = QuestionTemplate::find($item['replace_id']))) {
+                unset($attrs['is_active']);
+                $ex->update($attrs);
+                $saved[$i] = $ex->id;
+                $replaced++;
+                continue;
+            }
             $attrs['is_active'] = $activate && ! isset($data['edit']);
             $saved[$i] = QuestionTemplate::create($attrs)->id;
         }
@@ -212,7 +221,9 @@ class QuestionImportController extends Controller
                 ->with('success', 'კითხვა შეინახა (არააქტიური) — გადახედე და გაააქტიურე.');
         }
 
-        $msg = count($saved) . ' კითხვა შეინახა' . ($skipped ? " · {$skipped} გამოტოვდა შეცდომის გამო" : '');
+        $new = count($saved) - $replaced;
+        $msg = ($new ? "{$new} ახალი კითხვა შეინახა" : '') . ($new && $replaced ? ' · ' : '') . ($replaced ? "{$replaced} არსებული განახლდა" : '') . (! $new && ! $replaced ? 'არაფერი შეინახა' : '')
+            . ($skipped ? " · {$skipped} გამოტოვდა შეცდომის გამო" : '');
         return redirect()->route('admin.questions.import.index')->with('success', $msg)->withFragment('results');
     }
 
@@ -229,6 +240,13 @@ class QuestionImportController extends Controller
         }
         if ($item['status'] === 'saved') {
             return redirect()->route('admin.questions.edit', $item['saved_id']);
+        }
+
+        // ჩამნაცვლებელი — არსებული კითხვის ფორმა იხსნება ახალი მონაცემებით (შენახვამდე ბაზა არ იცვლება)
+        if (! empty($item['replace_id']) && ($ex = QuestionTemplate::find($item['replace_id']))) {
+            $attrs = $item['attrs'];
+            unset($attrs['is_active']);
+            return app(QuestionTemplateController::class)->edit($ex->fill($attrs));
         }
 
         $draft = new QuestionTemplate($item['attrs']); // არ ინახება — მხოლოდ ფორმის შესავსებად

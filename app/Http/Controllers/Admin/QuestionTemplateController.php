@@ -282,6 +282,97 @@ class QuestionTemplateController extends Controller
         return view('admin.questions.pdf', compact('questions'));
     }
 
+    /** JSON ექსპორტის ზედა ზღვარი ერთ ფაილში */
+    public const EXPORT_MAX = 5000;
+
+    /**
+     * კითხვების ამოღება JSON-ად — იმავე ფორმატით, რასაც „AI იმპორტი“ იღებს.
+     * ფაილი შეიძლება მიეცეს სხვა AI-ს (დახვეწა / მსგავსი კითხვები) და უკან შემოვიტანოთ:
+     * "id"-იანი კითხვა იმპორტისას არსებულს ჩაანაცვლებს, "id"-ის გარეშე — ახალი შეიქმნება.
+     */
+    public function exportJson(Request $request)
+    {
+        if ($request->boolean('all')) {
+            $templates = $this->filteredQuery($request)
+                ->with('topic.grade', 'theme')
+                ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
+                ->orderBy('topics.grade_id')
+                ->orderByRaw('topics.sequence IS NULL, topics.sequence')
+                ->orderBy('topics.name')
+                ->orderBy('question_templates.is_olympiad')
+                ->orderBy('question_templates.difficulty')
+                ->orderBy('question_templates.id')
+                ->select('question_templates.*')
+                ->limit(self::EXPORT_MAX)
+                ->get();
+        } else {
+            $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:question_templates,id'])['ids'];
+            $templates = QuestionTemplate::with('topic.grade', 'theme')->whereIn('id', $ids)->orderBy('topic_id')->orderBy('difficulty')->orderBy('id')->get();
+        }
+
+        // ერთი გენერირებული მაგალითი თითო კითხვაზე — AI-ს უადვილდება შაბლონის გაგება
+        $theme = new Theme();
+        $theme->setRelation('variables', ThemeVariable::all());
+
+        $questions = $templates->map(function (QuestionTemplate $t) use ($theme) {
+            $type = $t->question_type ?: 'multiple_choice';
+            $nc = (array) ($t->num_config ?? []);
+            $q = [
+                'id'              => $t->id,
+                'grade'           => $t->topic?->grade?->number,
+                'topic'           => $t->topic?->name,
+                'topic_id'        => $t->topic_id,
+                'theme'           => $t->theme?->name,
+                'difficulty'      => (int) $t->difficulty,
+                'is_olympiad'     => (bool) $t->is_olympiad,
+                'is_active'       => (bool) $t->is_active,
+            ];
+            if ($type !== 'multiple_choice') {
+                // პირამიდა/კოდი/კროსვორდი/სასწორი/ცხრილი — იმპორტით არ შემოდის, მხოლოდ საცნობაროდ
+                $q['question_type'] = $type;
+                $q['note'] = 'ეს სპეციალური ტიპის კითხვაა — JSON იმპორტით ვერ შემოვა, მხოლოდ საცნობაროა.';
+            }
+            $q += [
+                'answer_type'     => $t->answer_type ?: 'numeric',
+                'title'           => $t->title,
+                'template_text'   => $t->template_text,
+                'hint_text'       => $t->hint_text,
+                'correct_formula' => $t->correct_formula,
+            ];
+            if ($type === 'multiple_choice') {
+                $vars = array_filter($nc, fn ($v, $k) => is_array($v) && ! str_starts_with((string) $k, '_'), ARRAY_FILTER_USE_BOTH);
+                $q['variables'] = $vars ?: new \stdClass();
+                if (! empty($nc['_unique'])) $q['unique'] = true;
+                if ($t->distractors) $q['distractors'] = $t->distractors;
+                if ($t->conditions) $q['conditions'] = $t->conditions;
+            } else {
+                $q['num_config'] = $nc;
+            }
+            try {
+                $g = $t->generate($theme);
+                $q['example'] = ['text' => is_string($g['question_text'] ?? null) ? $g['question_text'] : null, 'answer' => (string) ($g['correct_answer'] ?? '')];
+                if ($q['example']['text'] === null) unset($q['example']['text']);
+            } catch (\Throwable $e) {
+                $q['example'] = ['error' => 'ვერ დააგენერირდა — ფორმულა შესამოწმებელია'];
+            }
+            return array_filter($q, fn ($v) => $v !== null && $v !== '');
+        })->values();
+
+        $payload = [
+            'source'      => 'KidSmart',
+            'exported_at' => now()->format('Y-m-d H:i'),
+            'count'       => $questions->count(),
+            'info'        => 'კითხვები იმპორტის ფორმატშია. "id"-იანი კითხვა იმპორტისას არსებულს ჩაანაცვლებს (დახვეწა); ახალ/მსგავს კითხვას "id" არ უნდა ჰქონდეს. "example" და "is_active" მხოლოდ საცნობაროა — იმპორტი მათ არ იყენებს.',
+            'questions'   => $questions,
+        ];
+
+        $name = 'kidsmart-questions-' . now()->format('Y-m-d-Hi') . '.json';
+        return response(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 200, [
+            'Content-Type'        => 'application/json; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
+    }
+
     /**
      * PDF-ის რიგები შაბლონებიდან — ადმინის და მასწავლებლის PDF-ს საერთო ლოგიკა
      * (ერთი და იგივე admin.questions.pdf ხედი იყენებს).

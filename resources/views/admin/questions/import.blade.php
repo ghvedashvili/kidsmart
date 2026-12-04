@@ -212,7 +212,7 @@
                 <label>
                     <input type="checkbox" name="pick[]" value="{{ $__it['index'] }}" @checked($__st === 'ok' && $__ready) @disabled(in_array($__st, ['error', 'saved']) || ! $__ready)>
                     <span style="display:flex;flex-direction:column;min-width:0;">
-                        <span class="qi-title">{{ $__it['label'] }}</span>
+                        <span class="qi-title">{{ $__it['label'] }}@if(! empty($__it['replace_id']) && $__st !== 'saved') <a href="{{ route('admin.questions.edit', $__it['replace_id']) }}" target="_blank" rel="noopener" class="qi-pill warn" style="text-decoration:none;font-size:11px;" title="შენახვისას ეს კითხვა ჩაანაცვლებს არსებულს">🔁 ანაცვლებს #{{ $__it['replace_id'] }}</a>@endif</span>
                         <span class="qi-meta">{{ $__it['grade'] ?? 'კლასი ?' }} · {{ $__it['topic'] ?? 'თემა ?' }}{{ $__it['theme'] ? ' · ' . $__it['theme'] : '' }} · დონე {{ $__it['attrs']['difficulty'] ?: '?' }} · {{ ['numeric' => '4 ვარიანტი', 'numeric_input' => 'ჩაწერა', 'text' => 'ტექსტური'][$__it['attrs']['answer_type']] ?? $__it['attrs']['answer_type'] }}{{ $__it['attrs']['is_olympiad'] ? ' · ოლიმპიადა' : '' }}</span>
                     </span>
                 </label>

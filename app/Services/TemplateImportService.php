@@ -83,6 +83,18 @@ class TemplateImportService
         $title = trim((string) ($q['title'] ?? ''));
         $label = $title !== '' ? $title : 'კითხვა #' . ($index + 1);
 
+        // სპეციალური ტიპები (პირამიდა, კოდი…) იმპორტით არ შემოდის
+        if (! empty($q['question_type']) && $q['question_type'] !== 'multiple_choice') {
+            $errors[] = "ამ ტიპის კითხვა („{$q['question_type']}“) JSON იმპორტით ვერ შემოვა — მხოლოდ ჩვეულებრივი კითხვები.";
+        }
+
+        // "id" — ექსპორტიდან დაბრუნებული კითხვა: შენახვისას არსებულს ჩაანაცვლებს
+        $replace = null;
+        if (isset($q['id']) && $q['id'] !== '' && $q['id'] !== null) {
+            $replace = is_numeric($q['id']) ? QuestionTemplate::find((int) $q['id']) : null;
+            if (! $replace) $warnings[] = "კითხვა #{$q['id']} ვერ მოიძებნა (წაშლილია?) — ახალ კითხვად შეინახება.";
+        }
+
         // ── კლასი / თემა / თემატიკა / დონე ──
         $grade = null;
         if (isset($q['grade_id'])) $grade = Grade::find((int) $q['grade_id']);
@@ -364,7 +376,14 @@ class TemplateImportService
 
         // ── დუბლიკატი: იდენტური ან ძალიან მსგავსი კითხვა (ყველა თემაში + ამავე JSON-ში) ──
         if ($text !== '') {
-            foreach ($this->duplicates($text, $formula, $index) as $m) $warnings[] = $m;
+            foreach ($this->duplicates($text, $formula, $index, $replace?->id) as $m) $warnings[] = $m;
+        }
+        if ($replace) {
+            $notes[] = "🔁 შენახვისას ჩაანაცვლებს არსებულ კითხვას #{$replace->id} (ახალი არ შეიქმნება).";
+            if ($text !== '') {
+                $p = self::similarity(self::fingerprint($text, $formula), self::fingerprint((string) $replace->template_text, $replace->correct_formula));
+                if ($p < 50) $warnings[] = "ტექსტი ძალიან განსხვავდება კითხვა #{$replace->id}-ისგან (" . round($p) . '%) — თუ ეს ახალი კითხვაა, JSON-იდან "id" წაშალე, თორემ ძველს გადაეწერება.';
+            }
         }
 
         // ოსტატის („ტექსტიდან“) შენიშვნები — მხოლოდ მანამ, სანამ ფორმულა ხელით არ შეცვლილა
@@ -383,6 +402,7 @@ class TemplateImportService
             'theme'    => $theme?->name,
             'attrs'    => $attrs,
             'original' => $original['text'] ?? null,
+            'replace_id' => $replace?->id,
             'errors'   => array_values(array_unique($errors)),
             'warnings' => array_values(array_unique($warnings)),
             'notes'    => array_values(array_unique($notes)),
@@ -435,7 +455,7 @@ class TemplateImportService
     }
 
     /** @return string[] გაფრთხილებები: იდენტური / ძალიან მსგავსი არსებული ან ამავე JSON-ის კითხვა */
-    private function duplicates(string $text, ?string $formula, int $index): array
+    private function duplicates(string $text, ?string $formula, int $index, ?int $exclude = null): array
     {
         if ($this->dupIndex === null) {
             $this->dupIndex = [];
@@ -449,6 +469,7 @@ class TemplateImportService
 
         $best = null;
         foreach ($this->dupIndex as $ex) {
+            if ($exclude && $ex['id'] === $exclude) continue; // საკუთარ თავს არ ვადარებთ
             $p = self::similarity($me, $ex);
             if ($p >= 80 && (! $best || $p > $best[0] || ($p === $best[0] && $ex['fx'] === $me['fx']))) $best = [$p, $ex];
         }
@@ -615,6 +636,7 @@ class TemplateImportService
 9. missing_words — სახელები და საგნები, რომლებიც ტექსტში უცვლელად დატოვე, რადგან თემატიკაში შესაბამისი ცვლადი არ არის. შემოგვთავაზე ცვლადის სახელი.
 10. original — ორიგინალი ტექსტი, ორიგინალი რიცხვები ცვლადების მიხედვით (values) და სწორი პასუხი (answer). ეს აუცილებელია: სისტემა ამით ამოწმებს ფორმულას.
 11. თუ ამოცანა შაბლონად ვერ იქცევა (მაგ. ჩამოთვლა, რიცხვები არ აქვს, პასუხი ყოველთვის ერთია), questions-ში არ ჩასვა — ჩაწერე იმავე JSON-ის "skipped" სიაში: {"text": "ამოცანის ტექსტი", "reason": "მიზეზი"}.
+12. "id" — მხოლოდ არსებული კითხვის დახვეწისას დატოვე (მაშინ ძველი კითხვა ჩანაცვლდება). ახალ ან მსგავს კითხვას "id" არ მიუთითო.
 
 {$cat}
 ჩემი ამოცანები:

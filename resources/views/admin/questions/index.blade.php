@@ -149,6 +149,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
         <a href="{{ route('admin.questions.duplicates') }}" class="btn btn-primary-ks" style="background:#fff !important;color:#4F473F !important;border:2px solid #ECE9E4 !important;"><i class="bi bi-intersect"></i> დუბლიკატები</a>
         <a href="{{ route('admin.questions.import.index') }}" class="btn btn-primary-ks" style="background:#fff !important;color:#C24A0A !important;border:2px solid #FFD9BF !important;"><i class="bi bi-stars"></i> AI იმპორტი</a>
+        <a href="{{ route('admin.questions.export', array_filter($filters ?? [], fn ($v) => $v !== null && $v !== '') + ['all' => 1]) }}" class="btn btn-primary-ks" style="background:#fff !important;color:#4F473F !important;border:2px solid #ECE9E4 !important;" title="{{ array_filter($filters ?? []) ? 'ფილტრის ყველა კითხვა' : 'ყველა კითხვა' }} JSON ფაილად (მაქს. {{ \App\Http\Controllers\Admin\QuestionTemplateController::EXPORT_MAX }})"><i class="bi bi-filetype-json"></i> JSON ექსპორტი{{ array_filter($filters ?? []) ? ' (ფილტრი)' : '' }}</a>
         <a href="{{ route('admin.questions.create') }}" class="btn btn-primary-ks">+ ახალი შაბლონი</a>
         </div>
         @endunless
@@ -354,6 +355,7 @@
         @csrf
         <div id="pdfInputs"></div>
         <button type="submit" class="pdf-btn">📄 PDF-ში</button>
+        <button type="submit" class="pdf-btn" formaction="{{ route('admin.questions.export') }}" formtarget="_self" title="მონიშნული კითხვები JSON ფაილად — სხვა AI-სთვის">{ } JSON</button>
     </form>
     <button type="button" class="pdf-btn" id="mergeBtn" style="display:none;" onclick="openMergeModal()">🔗 დააჯგუფე</button>
     <button class="pdf-clear" onclick="clearAll()" title="გასუფთავება">✕</button>
