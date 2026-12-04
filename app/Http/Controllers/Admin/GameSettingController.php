@@ -47,7 +47,8 @@ class GameSettingController extends Controller
             $vals['needs_test'] = $request->boolean('needs_test');
         }
         GameSetting::updateOrCreate(['slug' => $slug], $vals);
-        return back()->with('success', '„' . GameController::GAMES[$slug]['name'] . '“ — შენახულია.');
+        $msg = '„' . GameController::GAMES[$slug]['name'] . '“ — შენახულია.';
+        return $request->expectsJson() ? response()->json(['ok' => true, 'message' => $msg]) : back()->with('success', $msg);
     }
 
     /** ზოგადი ჩამრთველი: თამაშები იხსნება მხოლოდ დღის ტესტის შემდეგ */
@@ -55,8 +56,9 @@ class GameSettingController extends Controller
     {
         $on = $request->boolean('gate');
         GameSetting::updateOrCreate(['slug' => GameSetting::TEST_GATE], ['is_active' => $on, 'grade_ids' => null]);
-        return back()->with('success', $on
+        $msg = $on
             ? 'ჩართულია: მონიშნული თამაშები იხსნება დღის ტესტის დაწერის შემდეგ.'
-            : 'გამორთულია: ყველა თამაში ხელმისაწვდომია დღის ტესტის გარეშეც.');
+            : 'გამორთულია: ყველა თამაში ხელმისაწვდომია დღის ტესტის გარეშეც.';
+        return $request->expectsJson() ? response()->json(['ok' => true, 'message' => $msg, 'gate' => $on]) : back()->with('success', $msg);
     }
 }

@@ -36,6 +36,8 @@
     .gm-test-t small { display: block; font-size: 12px; font-weight: 600; color: #6B625A; }
     .gm-test .gm-sw { margin: 0; }
     .gm-test.dis { opacity: .5; }
+    .gm-st { font-size: 12px; font-weight: 800; min-height: 16px; text-align: right; color: #6B625A; transition: opacity .3s; }
+    .gm-st.ok { color: #14612F; } .gm-st.err { color: #A12626; }
 </style>
 
 <div style="display:flex;flex-direction:column;gap:14px;">
@@ -45,7 +47,7 @@
             <h1 class="ks-display ks-h1">თამაშები</h1>
         </div>
     </header>
-    <p class="ks-muted" style="margin:0;font-size:14px;">აირჩიე, რომელი თამაში რომელ კლასს უჩანდეს. თუ კლასი არცერთი არ არის მონიშნული — ყველა კლასს უჩანს. გათიშული თამაში არავის უჩანს.</p>
+    <p class="ks-muted" style="margin:0;font-size:14px;">აირჩიე, რომელი თამაში რომელ კლასს უჩანდეს. თუ კლასი არცერთი არ არის მონიშნული — ყველა კლასს უჩანს. გათიშული თამაში არავის უჩანს. ცვლილება მაშინვე ინახება.</p>
 
     @if(session('success'))<div class="msg" role="status">{{ session('success') }}</div>@endif
 
@@ -58,9 +60,10 @@
         </div>
         <label class="gm-sw" title="ზოგადი ჩამრთველი">
             <input type="hidden" name="gate" value="0">
-            <input type="checkbox" name="gate" value="1" @checked($gateOn) onchange="this.form.submit()"><i></i><span>{{ $gateOn ? 'ჩართული' : 'გამორთული' }}</span>
+            <input type="checkbox" name="gate" value="1" @checked($gateOn) data-gate><i></i><span data-gate-l>{{ $gateOn ? 'ჩართული' : 'გამორთული' }}</span>
         </label>
         <noscript><button type="submit" class="ks-btn ks-btn-primary ks-btn-sm">შენახვა</button></noscript>
+        <div class="gm-st" data-st style="flex-basis:100%;"></div>
     </form>
 
     <div class="gm-grid">
@@ -88,15 +91,14 @@
                 <div class="gm-who" data-gm-who aria-live="polite"></div>
             </div>
             <div class="gm-test {{ $gateOn ? '' : 'dis' }}">
-                <div class="gm-test-t">იხსნება დღის ტესტის შემდეგ<small>{{ $gateOn ? 'გამორთე, თუ ეს თამაში ტესტის გარეშეც უნდა იხსნებოდეს' : 'ზოგადი ჩამრთველი გამორთულია — ახლა ყველა თამაში ღიაა' }}</small></div>
+                <div class="gm-test-t">იხსნება დღის ტესტის შემდეგ<small data-gm-tsub>{{ $gateOn ? 'გამორთე, თუ ეს თამაში ტესტის გარეშეც უნდა იხსნებოდეს' : 'ზოგადი ჩამრთველი გამორთულია — ახლა ყველა თამაში ღიაა' }}</small></div>
                 <label class="gm-sw" title="დღის ტესტის მოთხოვნა">
                     <input type="hidden" name="needs_test" value="0">
                     <input type="checkbox" name="needs_test" value="1" @checked($__g['needs_test']) data-gm-test><i></i><span data-gm-tl>{{ $__g['needs_test'] ? 'კი' : 'არა' }}</span>
                 </label>
             </div>
-            <div style="display:flex;justify-content:flex-end;">
-                <button type="submit" class="ks-btn ks-btn-primary ks-btn-sm">შენახვა</button>
-            </div>
+            <div class="gm-st" data-st aria-live="polite"></div>
+            <noscript><div style="display:flex;justify-content:flex-end;"><button type="submit" class="ks-btn ks-btn-primary ks-btn-sm">შენახვა</button></div></noscript>
         </form>
         @endforeach
     </div>
@@ -115,8 +117,45 @@ document.querySelectorAll('[data-gm]').forEach(function (f) {
         who.classList.toggle('no', !act.checked);
         who.textContent = !act.checked ? 'არავის უჩანს (გათიშულია)' : (names.length ? 'უჩანს: ' + names.join(', ') : 'უჩანს ყველა კლასს');
     }
-    f.addEventListener('change', sync);
+    f.addEventListener('change', function () { sync(); autosave(f); });
     sync();
 });
+
+// ავტომატური შენახვა: ჩამრთველი ან კლასი იცვლება → მაშინვე ინახება, გვერდი არ გადაიტვირთება
+var gmTimers = new WeakMap();
+function autosave(f, done) {
+    var st = f.querySelector('[data-st]');
+    clearTimeout(gmTimers.get(f));
+    gmTimers.set(f, setTimeout(function () {
+        st.className = 'gm-st'; st.textContent = 'ინახება…';
+        fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (res) {
+                if (!res.ok) throw new Error((res.j && res.j.message) || 'ვერ შეინახა');
+                st.className = 'gm-st ok'; st.textContent = '✓ შენახულია';
+                setTimeout(function () { if (st.textContent === '✓ შენახულია') st.textContent = ''; }, 2000);
+                if (done) done(res.j);
+            })
+            .catch(function (e) { st.className = 'gm-st err'; st.textContent = '✕ ' + (e.message || 'ვერ შეინახა') + ' — სცადე თავიდან'; });
+    }, 250));
+}
+document.querySelectorAll('form[data-gm]').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); autosave(f); }); });
+
+// ზოგადი „დღის ტესტის“ ჩამრთველი — ბარათებში წარწერებიც მაშინვე იცვლება
+(function () {
+    var gate = document.querySelector('[data-gate]');
+    if (!gate) return;
+    var gf = gate.form;
+    function paint(on) {
+        gf.querySelector('[data-gate-l]').textContent = on ? 'ჩართული' : 'გამორთული';
+        document.querySelectorAll('.gm-test').forEach(function (t) {
+            t.classList.toggle('dis', !on);
+            var s = t.querySelector('[data-gm-tsub]');
+            if (s) s.textContent = on ? 'გამორთე, თუ ეს თამაში ტესტის გარეშეც უნდა იხსნებოდეს' : 'ზოგადი ჩამრთველი გამორთულია — ახლა ყველა თამაში ღიაა';
+        });
+    }
+    gate.addEventListener('change', function () { paint(gate.checked); autosave(gf); });
+    gf.addEventListener('submit', function (e) { e.preventDefault(); autosave(gf); });
+})();
 </script>
 @endsection
