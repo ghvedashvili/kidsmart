@@ -217,6 +217,8 @@ class TemplateImportService
                 'max'          => max(1, (int) ($dIn['max'] ?? 5)),
                 'step'         => max(1, (int) ($dIn['step'] ?? 1)),
                 'none_correct' => (bool) ($dIn['none_correct'] ?? false),
+                // ყველა არასწორი პასუხი (ფორმულებიც) — სწორიდან ±min…max ფარგლებში; "strict": false — ფორმულები დიაპაზონის გარეშე
+                'strict'       => (bool) ($dIn['strict'] ?? true),
             ];
             if ($distractors['max'] < $distractors['min']) $distractors['max'] = $distractors['min'];
             if (! $distractors['formulas']) $notes[] = 'არასწორი პასუხები მხოლოდ შემთხვევითი ±' . $distractors['min'] . '…' . $distractors['max'] . ' იქნება — ტიპური შეცდომის ფორმულები (distractors.formulas) უფრო კარგია.';
@@ -404,7 +406,7 @@ class TemplateImportService
     }
 
     /** შედარების მონაცემი: სიტყვები, ასო-წყვილები, ჩონჩხი, ფორმულა (ცვლადის სახელების გარეშე) */
-    private static function fingerprint(string $text, ?string $formula): array
+    public static function fingerprint(string $text, ?string $formula): array
     {
         $sig = self::skeleton($text);
         $words = array_fill_keys(array_filter(explode(' ', $sig), fn ($w) => mb_strlen($w) > 1), true);
@@ -416,7 +418,7 @@ class TemplateImportService
     }
 
     /** 0–100: სიტყვების დამთხვევა (Jaccard) და ასო-წყვილების დამთხვევა (Dice) — უდიდესი */
-    private static function similarity(array $a, array $b): float
+    public static function similarity(array $a, array $b): float
     {
         if ($a['sig'] === '' || $b['sig'] === '') return 0;
         if ($a['sig'] === $b['sig']) return 100;
@@ -609,7 +611,7 @@ class TemplateImportService
 5. conditions — პირობები, რომ ამოცანას აზრი ჰქონდეს: {"left","op","right"}, op: > < >= <= == != %0 (იყოფა უნაშთოდ) !%0. მაგ. გამოკლებისას N1 > N2, ნახევრისთვის {"left":"N1","op":"%0","right":"2"}.
 6. დიაპაზონები შეუსაბამე კლასს (II კლასი — ძირითადად 100-მდე) და დონეს (1 — მარტივი, მაღალი დონე — დიდი რიცხვები/მეტი ნაბიჯი).
 7. answer_type: "numeric" (4 ვარიანტი), "numeric_input" (ბავშვი წერს პასუხს), "text" (ტექსტური პასუხი — მაშინ distractors: {"vars": ["..."], "count": 3}).
-8. distractors.formulas — ტიპური შეცდომები ცვლადებით (მაგ. ზედმეტი მონაცემის ჩათვლა, ნაბიჯის გამოტოვება). თუ ორიგინალს აქვს არასწორი ვარიანტები, გაარკვიე რომელი შეცდომიდან მოდის თითოეული და ის ფორმულად ჩაწერე. min/max — შემთხვევითი გადახრა სწორი პასუხიდან.
+8. distractors.formulas — ტიპური შეცდომები ცვლადებით (მაგ. ზედმეტი მონაცემის ჩათვლა, ნაბიჯის გამოტოვება). თუ ორიგინალს აქვს არასწორი ვარიანტები, გაარკვიე რომელი შეცდომიდან მოდის თითოეული და ის ფორმულად ჩაწერე. min/max — რამდენით შეიძლება განსხვავდებოდეს არასწორი პასუხი სწორისგან: ყველა არასწორი პასუხი (ფორმულებიც) ±min…max ფარგლებშია; ფორმულა, რომლის შედეგი ამ ფარგლებს სცდება, გამოტოვდება. თუ ტიპური შეცდომა შორს არის, გაზარდე max ან ჩაწერე "strict": false.
 9. missing_words — სახელები და საგნები, რომლებიც ტექსტში უცვლელად დატოვე, რადგან თემატიკაში შესაბამისი ცვლადი არ არის. შემოგვთავაზე ცვლადის სახელი.
 10. original — ორიგინალი ტექსტი, ორიგინალი რიცხვები ცვლადების მიხედვით (values) და სწორი პასუხი (answer). ეს აუცილებელია: სისტემა ამით ამოწმებს ფორმულას.
 11. თუ ამოცანა შაბლონად ვერ იქცევა (მაგ. ჩამოთვლა, რიცხვები არ აქვს, პასუხი ყოველთვის ერთია), questions-ში არ ჩასვა — ჩაწერე იმავე JSON-ის "skipped" სიაში: {"text": "ამოცანის ტექსტი", "reason": "მიზეზი"}.

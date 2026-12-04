@@ -764,6 +764,7 @@
                             </div>
                             <div style="margin-top:10px;padding-top:10px;border-top:1px solid #F1EFEB;">
                                 <button type="button" id="noneCorrectBtn" class="at-btn" onclick="toggleNoneCorrect()">☐ არცერთი სწორეა</button>
+                                <button type="button" id="distStrictBtn" class="at-btn" onclick="toggleDistStrict()" title="ფორმულით მიღებული არასწორი პასუხიც სწორისგან ±მინ…მაქს ფარგლებში უნდა იყოს — სხვა შემთხვევაში გამოტოვდება">☐ ფორმულებიც დიაპაზონში</button>
                             </div>
                             <div style="margin-top:10px;padding-top:10px;border-top:1px solid #F1EFEB;">
                                 <div class="lbl">ფორმულებით არასწორი პასუხები <span style="color:#8A8078;font-size:0.6rem;">(სურვილისამებრ)</span></div>
@@ -2459,6 +2460,13 @@ function insertFormula(sym) {
 
 // ── None-correct toggle (numeric mode)
 let noneCorrect = false;
+let distStrict = false;
+function toggleDistStrict(force) {
+    distStrict = typeof force === 'boolean' ? force : !distStrict;
+    const btn = document.getElementById('distStrictBtn');
+    if (btn) { btn.classList.toggle('at-sel', distStrict); btn.textContent = (distStrict ? '☑' : '☐') + ' ფორმულებიც დიაპაზონში'; }
+    if (typeof syncAll === 'function') { syncAll(); previewDebounce(); }
+}
 function toggleNoneCorrect() {
     noneCorrect = !noneCorrect;
     const btn = document.getElementById('noneCorrectBtn');
@@ -2846,7 +2854,7 @@ function syncAll() {
         const dMin = +document.getElementById('distMin').value || 1;
         const dMax = +document.getElementById('distMax').value || 10;
         const dStep = Math.max(1, +document.getElementById('distStep').value || 1);
-        document.getElementById('distractorsJson').value = JSON.stringify({ min: dMin, max: dMax, step: dStep, none_correct: noneCorrect || false, formulas: distFormulas });
+        document.getElementById('distractorsJson').value = JSON.stringify({ min: dMin, max: dMax, step: dStep, none_correct: noneCorrect || false, strict: distStrict || false, formulas: distFormulas });
     }
 }
 
@@ -2891,6 +2899,11 @@ function applyDistFormulas(correct, vars) {
     for (const formula of distFormulas) {
         if (out.length >= 3) break;
         const v = evalExpr(formula, vars);
+        if (distStrict) {
+            const lo = +document.getElementById('distMin').value || 1, hi = +document.getElementById('distMax').value || 10;
+            const d = Math.abs(v - correct);
+            if (d < lo || d > hi) continue;
+        }
         if (v > 0 && v !== correct && !out.includes(v)) out.push(v);
     }
     return out;
@@ -4125,6 +4138,9 @@ function loadIntoForm(data) {
         noneCorrect = !!dist.none_correct;
         const btn = document.getElementById('noneCorrectBtn');
         if (btn) { btn.classList.toggle('at-sel', noneCorrect); btn.textContent = noneCorrect ? '☑ არცერთი სწორეა' : '☐ არცერთი სწორეა'; }
+        distStrict = !!dist.strict;
+        const sb = document.getElementById('distStrictBtn');
+        if (sb) { sb.classList.toggle('at-sel', distStrict); sb.textContent = (distStrict ? '☑' : '☐') + ' ფორმულებიც დიაპაზონში'; }
         distFormulas = Array.isArray(dist.formulas) ? dist.formulas.slice() : [];
         renderDistFormulaChips();
     }

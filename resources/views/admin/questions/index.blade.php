@@ -147,6 +147,7 @@
         </div>
         @unless($showTrashed)
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <a href="{{ route('admin.questions.duplicates') }}" class="btn btn-primary-ks" style="background:#fff !important;color:#4F473F !important;border:2px solid #ECE9E4 !important;"><i class="bi bi-intersect"></i> დუბლიკატები</a>
         <a href="{{ route('admin.questions.import.index') }}" class="btn btn-primary-ks" style="background:#fff !important;color:#C24A0A !important;border:2px solid #FFD9BF !important;"><i class="bi bi-stars"></i> AI იმპორტი</a>
         <a href="{{ route('admin.questions.create') }}" class="btn btn-primary-ks">+ ახალი შაბლონი</a>
         </div>

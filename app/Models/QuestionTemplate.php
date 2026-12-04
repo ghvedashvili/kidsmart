@@ -1008,6 +1008,8 @@ class QuestionTemplate extends Model
         $dStep       = max(1, (int) ($dist['step'] ?? 1));
         $noneCorrect = (bool) ($dist['none_correct'] ?? false);
         $formulas    = array_values(array_filter((array) ($dist['formulas'] ?? []), fn ($f) => trim((string) $f) !== ''));
+        // strict: ფორმულით მიღებული არასწორი პასუხიც უნდა იყოს სწორიდან ±min…max ფარგლებში (JSON იმპორტი ასე ინახავს)
+        $strict      = (bool) ($dist['strict'] ?? false);
 
         $wrong = [];
 
@@ -1018,6 +1020,7 @@ class QuestionTemplate extends Model
         foreach ($formulas as $formula) {
             if (count($wrong) >= 3) break;
             $value = $this->evalExpr((string) $formula, $vars);
+            if ($strict && (abs($value - $correct) < $dMin || abs($value - $correct) > $dMax)) continue;
             if ($value > 0 && $value !== $correct && ! in_array($value, $wrong, true)) {
                 $wrong[] = $value;
             }
