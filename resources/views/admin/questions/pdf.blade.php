@@ -182,5 +182,6 @@
 @endforeach
 
 <script>window.onload = () => window.print();</script>
+@include('partials.ks-blank', ['print' => true])
 </body>
 </html>

@@ -777,6 +777,27 @@ class QuestionTemplate extends Model
      * დეფისის გარეშე ერთვის. მოთხრობითში თანხმოვანზე დაბოლოებულს „მა“ სჭირდება: დავით → დავითმა.
      * რიცხვებს ეს არ ეხება — „{{A}}-ით“ ისევ „14-ით“ რჩება.
      */
+    /** გამოტოვებული რიცხვის ნიშანი ტოლობაში: □ + 14 = 30 */
+    public const BLANK = '□';
+
+    /**
+     * ტოლობაში მდგარი „?“ → □ („? + 14 = 30“ → „□ + 14 = 30“, „?-ს მაგივრად“ → „□-ს მაგივრად“).
+     * მხოლოდ ცალკე მდგომი „?“, რომლის გვერდითაც მოქმედება/რიცხვი/= დგას —
+     * წინადადების ბოლოს კითხვის ნიშანი („რამდენი დარჩა?“) უცვლელი რჩება.
+     */
+    public static function markBlanks(string $text): string
+    {
+        $ops = '+-−×÷*/:=()□?0123456789';
+        return preg_replace_callback('/(?<![^\s(])\?(?=[\s)\-]|$)/u', function ($m) use ($text, $ops) {
+            $off = $m[0][1];
+            $before = rtrim(substr($text, 0, $off));
+            $after = ltrim(substr($text, $off + 1));
+            $a = $before === '' ? '' : mb_substr($before, -1);
+            $b = $after === '' ? '' : mb_substr($after, 0, 1);
+            return (($a !== '' && str_contains($ops, $a)) || ($b !== '' && str_contains($ops, $b))) ? self::BLANK : '?';
+        }, $text, -1, $count, PREG_OFFSET_CAPTURE) ?? $text;
+    }
+
     public static function joinWordSuffixes(string $text, array $vars): string
     {
         if (! str_contains($text, '}}-')) return $text;
@@ -966,7 +987,7 @@ class QuestionTemplate extends Model
         foreach ($vars as $k => $v) {
             $text = str_replace("{{{$k}}}", (string) $v, $text);
         }
-        $text = preg_replace('/\{\{\w+\}\}/', '?', $text);
+        $text = self::markBlanks(preg_replace('/\{\{\w+\}\}/', '?', $text));
 
         $hintRaw = self::joinWordSuffixes(preg_replace('/\{\{(\w+)\}\}(?!\})/', '{{$1}}', $this->hint_text ?? ''), $vars);
         foreach ($vars as $k => $v) {
@@ -1155,7 +1176,7 @@ class QuestionTemplate extends Model
         }
 
         if ($blankPos === null) {
-            $equation = $this->buildArithmeticExpr($varNames, $values, $opsChosen, $parenStart) . ' = ?';
+            $equation = $this->buildArithmeticExpr($varNames, $values, $opsChosen, $parenStart) . ' = ' . self::BLANK;
             $answer = $correct;
         } else {
             $rightSide = $rightResult !== null
@@ -1182,7 +1203,7 @@ class QuestionTemplate extends Model
             }
             $displayValues = $values;
             if ($blankPos !== null) {
-                $displayValues[$varNames[$blankPos]] = '?';
+                $displayValues[$varNames[$blankPos]] = self::BLANK;
             }
             $text = $hasExprToken ? str_replace('{{EXPR}}', $equation, $customText) : $customText;
             foreach ($displayValues as $k => $v) {
@@ -1194,6 +1215,7 @@ class QuestionTemplate extends Model
             }
         }
 
+        $text = self::markBlanks($text); // ადმინის ტექსტში „?-ს მაგივრად“ → „□-ს მაგივრად“
         $hint = $this->hint_text ?: null;
 
         return array_merge(
@@ -1428,7 +1450,7 @@ class QuestionTemplate extends Model
         $parts = [];
         for ($i = 0; $i < $n; $i++) {
             if ($parenStart !== null && $i === $parenStart) $parts[] = '(';
-            $parts[] = $i === $blankPos ? '?' : (string) $values[$varNames[$i]];
+            $parts[] = $i === $blankPos ? self::BLANK : (string) $values[$varNames[$i]];
             if ($parenStart !== null && $i === $parenStart + 1) $parts[] = ')';
             if ($i < $n - 1) $parts[] = ' ' . $opsChosen[$i] . ' ';
         }

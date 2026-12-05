@@ -665,7 +665,7 @@
                                 <input type="checkbox" id="autoMixBlank" onchange="syncAll();previewDebounce();"
                                     {{ (!array_key_exists('mix_blank', $autoCfg) || $autoCfg['mix_blank'] || $autoRightCount >= 2) ? 'checked' : '' }}
                                     {{ $autoRightCount >= 2 ? 'disabled' : '' }}>
-                                ცვლადი დავმალოთ შედეგის მაგივრად — მაგ. 4 + ? = 9 (გამორთული = ყოველთვის "...= ?")
+                                ცვლადი დავმალოთ შედეგის მაგივრად — მაგ. 4 + □ = 9 (გამორთული = ყოველთვის "...= ?")
                                 <span id="autoMixBlankLockedNote" style="color:#8A8078;font-weight:600;{{ $autoRightCount >= 2 ? '' : 'display:none;' }}">(სავალდებულოა მარჯვენა მხარის ცვლადებთან)</span>
                             </label>
                             <button type="button" class="nc-add" onclick="applyAutoBuild()">⚡ ცვლადების შექმნა</button>
@@ -3051,6 +3051,15 @@ function setOpLabel(id, sym, val) {
     r.opLabels[sym] = val;
     syncAll(); previewDebounce();
 }
+// ტოლობაში „?“ → □ — mirrors QuestionTemplate::markBlanks() (PHP)
+function markBlanks(t) {
+    const ops = '+-−×÷*/:=()□?0123456789';
+    return String(t).replace(/(^|[\s(])\?(?=[\s)\-]|$)/g, function (m, p, off, s) {
+        const a = s.slice(0, off + p.length).trimEnd().slice(-1);
+        const b = s.slice(off + m.length).trimStart().charAt(0);
+        return p + ((a && ops.includes(a)) || (b && ops.includes(b)) ? '□' : '?');
+    });
+}
 // {{NAME}}-მ → „სანდრომ“ — mirrors QuestionTemplate::joinWordSuffixes() (PHP)
 const WORD_SUFFIX_RE = 'ისთვის|სთვის|ისგან|სგან|მდე|დან|თან|ით|ის|ზე|ში|მა|მ|ს';
 function joinWordSuffixes(text, vars) {
@@ -3551,11 +3560,11 @@ function genPreviewAuto() {
     let display = '';
     for (let i = 0; i < n; i++) {
         if (parenStart !== null && i === parenStart) display += '(';
-        display += (i === blankPos) ? '?' : numVars[names[i]];
+        display += (i === blankPos) ? '□' : numVars[names[i]];
         if (parenStart !== null && i === parenStart + 1) display += ')';
         if (i < n - 1) display += ' ' + chosenOps[i] + ' ';
     }
-    const equation = display + (blankPos === null ? ' = ?' : ' = ' + (rightResult ? rightDisplay : correct));
+    const equation = display + (blankPos === null ? ' = □' : ' = ' + (rightResult ? rightDisplay : correct));
 
     // Admin can wrap the generated equation in their own instruction text (e.g.
     // "ამოხსენი: {{EXPR}}"). {{EXPR}} is replaced with the full equation; any
@@ -3571,13 +3580,13 @@ function genPreviewAuto() {
         text = equation;
     } else {
         const displayValues = { ...numVars };
-        if (blankPos !== null) displayValues[names[blankPos]] = '?';
+        if (blankPos !== null) displayValues[names[blankPos]] = '□';
         text = hasExprToken ? customText.split('{{EXPR}}').join(equation) : customText;
         Object.entries(displayValues).forEach(([k, v]) => { text = text.split(OB + k + CB).join(String(v)); });
         text = text.replace(/\{\{\w+\}\}/g, '?');
         if (!hasExprToken && !hasVarToken) text += ' ' + equation;
     }
-    document.getElementById('prevQ').innerHTML = escHtml(text);
+    document.getElementById('prevQ').innerHTML = escHtml(markBlanks(text));
     document.getElementById('prevHint').textContent = (document.getElementById('hintText').value || '').trim();
     // A literal operator symbol (e.g. a hand-typed "+") typed next to raw {{N1}}/
     // {{N2}} placeholders can never change — only {{EXPR}} carries the real,
@@ -3780,7 +3789,7 @@ function genPreviewNumeric(tmpl) {
     const displayVars = buildDisplayVars(numVars);
     let text = joinWordSuffixes(tmpl, {...themeMap, ...displayVars});
     Object.entries({...themeMap, ...displayVars}).forEach(([k,v]) => { text = text.replaceAll(OB+k+CB, v); });
-    text = text.replace(/\{\{\w+\}\}/g, '?');
+    text = markBlanks(text.replace(/\{\{\w+\}\}/g, '?'));
 
     let hint = joinWordSuffixes((document.getElementById('hintText').value || '').trim(), {...themeMap, ...displayVars});
     Object.entries({...themeMap, ...displayVars}).forEach(([k,v]) => { hint = hint.replaceAll(OB+k+CB, v); });

@@ -604,5 +604,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 @yield('scripts')
+@include('partials.ks-blank')
 </body>
 </html>
