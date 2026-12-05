@@ -84,6 +84,14 @@ class GameController extends Controller
             'type'  => 'versus',
             'desc'  => 'X-O: კურდღლები მელიების წინააღმდეგ',
         ],
+        // რიცხვის მჭამელები: მონსტრი ითხოვს რიცხვებს — 9 ფუნთუშიდან აჭამე სწორები დროზე (3 სიცოცხლე, თანდათან რთულდება)
+        'number_munchers' => [
+            'name'  => 'რიცხვის მჭამელები',
+            'icon'  => '🍪',
+            'route' => 'games.munchers',
+            'type'  => 'rain',
+            'desc'  => 'აჭამე მონსტრებს ის რიცხვები, რომლებსაც ითხოვენ.',
+        ],
         // კოდის გამტეხი: 22 სახლი × 10 კარი — წაიკითხე პირობები და გააღე საკეტი
         'code_breaker' => [
             'name'  => 'კოდის გამტეხი',
@@ -628,6 +636,53 @@ class GameController extends Controller
         $session->save();
 
         $newAchievements = (new \App\Services\AchievementService())->handleGameFinish($child, 'math_rain');
+
+        return response()->json([
+            'best_score'       => (int) ($state['best'] ?? 0),
+            'is_best'          => $isBest,
+            'new_achievements' => $newAchievements,
+        ]);
+    }
+
+    // ── რიცხვის მჭამელები ────────────────────────────────────────────────────
+    public function munchers()
+    {
+        $child = auth()->user();
+        abort_if($child->role !== 'child', 403);
+        if ($r = $this->hiddenRedirect('number_munchers')) return $r;
+
+        $session = GameSession::forChild($child->id, 'number_munchers');
+        $grade   = (int) ($child->childSetting?->grade?->number ?? 2);
+
+        return view('child.games.munchers', [
+            'game' => self::GAMES['number_munchers'],
+            'best' => (int) ($session->state['best'] ?? 0),
+            // საწყისი სირთულე კლასის მიხედვით (II → 1 … V → 4); თამაშში თანდათან იზრდება 5-მდე
+            'tier' => max(1, min(4, $grade - 1)),
+        ]);
+    }
+
+    public function munchersFinish(Request $request): JsonResponse
+    {
+        $child = auth()->user();
+        abort_if($child->role !== 'child', 403);
+
+        $data = $request->validate([
+            'score' => 'required|integer|min:0|max:1000000',
+            'fed'   => 'required|integer|min:0|max:10000',
+        ]);
+
+        $session = GameSession::forChild($child->id, 'number_munchers');
+        $state   = (array) ($session->state ?? []);
+        $isBest  = $data['score'] > (int) ($state['best'] ?? 0);
+        if ($isBest) $state['best'] = $data['score'];
+        $state['games'] = ($state['games'] ?? 0) + 1;
+        $state['fed']   = ($state['fed'] ?? 0) + $data['fed'];
+        $session->state = $state;
+        $session->player_score = min(255, max($session->player_score, $data['fed']));   // tinyint — გამოკვებილი მონსტრების რეკორდი
+        $session->save();
+
+        $newAchievements = (new \App\Services\AchievementService())->handleGameFinish($child, 'number_munchers');
 
         return response()->json([
             'best_score'       => (int) ($state['best'] ?? 0),

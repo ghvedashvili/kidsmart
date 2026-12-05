@@ -200,6 +200,8 @@ Route::middleware(['auth', 'role.permission'])->group(function () {
     Route::post('/games/move/finish', [GameController::class, 'mathMoveFinish'])->name('games.math-move.finish');
     Route::get('/games/rain',         [GameController::class, 'mathRain'])->name('games.math-rain');
     Route::post('/games/rain/finish', [GameController::class, 'mathRainFinish'])->name('games.math-rain.finish');
+    Route::get('/games/munchers',         [GameController::class, 'munchers'])->name('games.munchers');
+    Route::post('/games/munchers/finish', [GameController::class, 'munchersFinish'])->name('games.munchers.finish');
     Route::get('/games/code-breaker',       [GameController::class, 'codeBreaker'])->name('games.code-breaker');
     Route::post('/games/code-breaker/save', [GameController::class, 'codeBreakerSave'])->name('games.code-breaker.save');
     Route::post('/games/code-breaker/hint', [GameController::class, 'codeBreakerHint'])->name('games.code-breaker.hint');
