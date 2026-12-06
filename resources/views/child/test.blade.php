@@ -145,6 +145,9 @@ body.ks-child .hdr { border: 1px solid #ECE9E4; border-radius: 20px; margin: 0 a
 .tnav .tnext { background: var(--t-orange); border-color: var(--t-orange); color: #fff; }
 .tnav .tnext:hover:not(:disabled) { background: var(--t-orange-s); border-color: var(--t-orange-s); }
 .tnav .tnext.skip { background: #fff; color: var(--t-orange-s); border-color: #FFC49A; }
+/* „გამოტოვება“ — თეთრი ღილაკი; hover/შეხების შემდეგ ტექსტი არ უნდა გაქრეს (ადრე ნარინჯისფერზე ნარინჯისფერი ჩანდა) */
+.tnav .tnext.skip:hover:not(:disabled), .tnav .tnext.skip:focus, .tnav .tnext.skip:active { background: #FFF3EA; color: var(--t-orange-s); border-color: var(--t-orange); }
+.tnav .tnext:not(.skip):focus, .tnav .tnext:not(.skip):active { color: #fff; }
 .tnote { max-width: 720px; margin: 12px auto 0; padding: 0 16px; text-align: center; font-size: 14px; font-weight: 800; color: #8A3407; box-sizing: border-box; }
 @media (max-width: 420px) { .tnav button { padding: 0 14px; font-size: 14px; } }
 
@@ -163,16 +166,40 @@ body, html { background: #FFF6EC !important; }
 .opt-lbl input:checked + .opt-btn { box-shadow: 0 4px 0 #8A3407; }
 .opt-lbl:active .opt-btn { transform: translateY(3px); box-shadow: 0 1px 0 #F0DCC8; }
 .tnav button { box-shadow: 0 3px 0 #EAD9C8; }
+/* ── გვერდი არ ისქროლება: ფორმა = ეკრანის სიმაღლე, ბარათი ავსებს დარჩენილს, დიდი კითხვა პატარავდება (--qs) ── */
+body { padding-bottom: 0 !important; }
+body.ks-child .ks-child-shell { padding-bottom: 0 !important; }
+#testForm { display: flex; flex-direction: column; overflow: hidden; }
+.fp-shell { flex: 0 0 auto; width: 100%; }
+.fp { --fp-h: clamp(100px, 20vh, 178px); }
+.wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; padding: 18px 0 6px; }
+.q-card.cur { display: flex; flex-direction: column; justify-content: flex-start; flex: 1 1 auto; min-height: 0; margin-bottom: 0; padding: calc(24px * var(--qs, 1)) 18px calc(20px * var(--qs, 1)); }
+.q-card .q-text { font-size: calc(clamp(1.02rem, 3.4vw, 1.2rem) * var(--qt, 1)); line-height: 1.5; }
+/* შიგთავსი ცენტრშია, მაგრამ დიდი კითხვისას ზემოდან არ იჭრება (auto margin, არა justify-content:center) */
+.q-card.cur > .check-mark + * { margin-top: auto; }
+.q-card.cur > :last-child { margin-bottom: auto; }
+.q-card.cur > * { flex-shrink: 0; }
+.q-card .q-hint { font-size: calc(.86rem * var(--qs, 1)); }
+.q-card .opts { margin-top: calc(16px * var(--qs, 1)); gap: calc(12px * var(--qs, 1)); }
+.q-card .opt-btn { min-height: calc(62px * var(--qs, 1)); padding: calc(12px * var(--qs, 1)) 10px; font-size: calc(clamp(1.1rem, 4.2vw, 1.35rem) * var(--qs, 1)); }
+.q-card .num-ans-wrap { margin-top: calc(16px * var(--qs, 1)); }
+.q-card .num-ans-inp { height: calc(62px * var(--qs, 1)); }
+.tnav { flex: 0 0 auto; width: 100%; margin: 10px auto 0; padding: 0; }
+.tnote { flex: 0 0 auto; margin: 6px auto 0; padding: 0; font-size: 13px; }
+.submit-wrap { display: none !important; }
+.tnav .submit-btn { position: static; display: none; width: auto; height: 50px; padding: 0 22px; margin: 0; border-radius: 25px; font-size: 15px; box-shadow: 0 3px 0 #8A3407; animation: none; }
+.tnav .submit-btn.vis { display: inline-flex; align-items: center; }
 /* დესკტოპი: ფართო სცენა, დიდი ტექსტი, პასუხები ერთ რიგში */
 @media (min-width: 900px) {
     .fp-shell { padding: 12px 16px 0; }
     .wrap { max-width: 860px; padding-top: 26px; }
-    .q-card { padding: 34px 34px 28px; }
-    .q-text { font-size: 1.4rem; }
-    .opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
-    .opt-btn { min-height: 86px; font-size: 1.55rem; border-radius: 22px; }
+    .fp { --fp-h: clamp(140px, 23vh, 210px); }
+    .q-card.cur { padding: calc(30px * var(--qs, 1)) 34px calc(26px * var(--qs, 1)); }
+    .q-card .q-text { font-size: calc(1.4rem * var(--qt, 1)); }
+    .opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .q-card .opt-btn { min-height: calc(86px * var(--qs, 1)); font-size: calc(1.55rem * var(--qs, 1)); border-radius: 22px; }
     .tnav { max-width: 860px; }
-    .num-ans-inp { width: 220px; height: 72px; font-size: 1.7rem; }
+    .q-card .num-ans-inp { width: 220px; height: calc(72px * var(--qs, 1)); font-size: 1.7rem; }
 }
 .submit-wrap {
     position: sticky; bottom: 16px; z-index: 60;
@@ -611,7 +638,7 @@ function tRefresh() {
     const curDone = tDone(tCur);
     nx.classList.toggle('skip', !curDone);
     nx.textContent = curDone ? 'შემდეგი →' : 'გამოტოვება →';
-    nx.hidden = !left && curDone && tCur === tCards.length - 1;
+    nx.hidden = !left;   // ყველას უპასუხა → „შემდეგის“ ადგილას „გაგზავნა“
     const note = document.getElementById('tNote');
     if (left && tCur === tCards.length - 1 && curDone) { note.textContent = 'გამოტოვებული კითხვები ცარიელი ბურთულებითაა — დააჭირე და დაუბრუნდი 🙂'; note.hidden = false; }
     else note.hidden = true;
@@ -621,12 +648,14 @@ function tRefresh() {
     if (done >= Math.ceil(tCards.length / 2) && left && !tCheered.half) { tCheered.half = 1; tPath.cheer('ნახევარი გავიარეთ! 💪'); }
     if (!left && !tCheered.all) { tCheered.all = 1; tPath.cheer('ყველას უპასუხე! 🎉'); }
 }
+const tFit = KsFit(ksForm, () => tCards[tCur]);
+document.querySelector('.tnav').appendChild(document.getElementById('submitBtn'));
 function tGo(i) {
     if (i < 0 || i >= tCards.length) return;
     tCur = i;
     tCards.forEach((c, k) => c.classList.toggle('cur', k === i));
     tRefresh();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    tFit();
     const inp = tCards[i].querySelector('input:not([type=hidden]):not([type=radio]):not([readonly]):not([disabled])');
     if (inp && !String(inp.value).trim() && window.matchMedia('(pointer:fine)').matches) setTimeout(() => inp.focus({ preventScroll: true }), 60);
 }

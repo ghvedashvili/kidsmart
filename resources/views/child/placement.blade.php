@@ -25,8 +25,25 @@
     #plQ::before { content: ''; position: absolute; top: -11px; left: var(--tail, 40px); width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); border-radius: 4px; transition: left .5s cubic-bezier(.4, 0, .2, 1); }
     .pl-opt { background: #FFF8F1; border-color: #F3E3D3; box-shadow: 0 4px 0 #F0DCC8; }
     .pl-opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #F0DCC8; }
+    /* კითხვების დროს გვერდი არ ისქროლება: .pl = ეკრანის სიმაღლე, ბარათი ავსებს, დიდი კითხვა პატარავდება */
+    body.ks-child .ks-child-shell { padding-bottom: 0 !important; }
+    .pl.fit { overflow: hidden; padding-bottom: 6px; gap: 12px; }
+    .pl.fit .pl-head p { display: none; }
+    .pl.fit .pl-head .ic { display: none; }
+    .pl.fit .pl-head h1 { font-size: 18px; }
+    .fp#plPath { --fp-h: clamp(100px, 19vh, 170px); flex: 0 0 auto; }
+    .pl.fit #plQ > * { flex-shrink: 0; }
+    .pl.fit #plQ > .pl-q { margin-top: auto; }
+    .pl.fit #plQ > .pl-opts, .pl.fit #plQ > .pl-in { margin-bottom: auto; }
+    .pl.fit #plQ { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; padding: calc(22px * var(--qs, 1)) 18px calc(20px * var(--qs, 1)); }
+    .pl.fit #plQ[hidden] { display: none !important; }
+    #plQ .pl-q { font-size: calc(clamp(1.05rem, 3.4vw, 1.25rem) * var(--qt, 1)); margin-bottom: calc(16px * var(--qs, 1)); line-height: 1.5; }
+    #plQ .pl-opts { gap: calc(12px * var(--qs, 1)); }
+    #plQ .pl-opt { min-height: calc(62px * var(--qs, 1)); padding: calc(12px * var(--qs, 1)) 10px; font-size: calc(clamp(1.1rem, 4.2vw, 1.35rem) * var(--qs, 1)); }
     @media (min-width: 900px) {
         .pl { max-width: 860px; }
+        #plQ .pl-q { font-size: calc(1.4rem * var(--qt, 1)); }
+        #plQ .pl-opt { min-height: calc(86px * var(--qs, 1)); font-size: calc(1.55rem * var(--qs, 1)); }
         #plPath { margin: 0 !important; }
         .pl-q { font-size: 1.4rem; }
         .pl-opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
@@ -123,6 +140,7 @@
             if (cr.width) c.style.setProperty('--tail', Math.max(30, Math.min(cr.width - 30, pr.left + x - cr.left)) + 'px');
         }
     }), cheered = false;
+    var fit = KsFit($('pl'), function () { return $('plQ').hidden ? null : $('plQ'); });
     function dots(nowIdx) {
         var st = []; for (var k = 0; k < TOTAL; k++) st.push(k < answered);
         path.update(st, Math.min(nowIdx, TOTAL - 1), answered >= TOTAL ? 'მზადაა! 🎉' : 'კითხვა ' + Math.min(answered + 1, TOTAL) + ' / ' + TOTAL);
@@ -167,6 +185,7 @@
             $('plInput').value = ''; setTimeout(function () { $('plInput').focus(); }, 50);
         }
         var c = $('plQ'); c.hidden = false; c.classList.remove('out');
+        $('pl').classList.add('fit'); fit();
         dots(answered);   // ბუშტის „კუდი“ მელიასკენ (ბარათი ახლა ჩანს)
     }
 
@@ -192,6 +211,7 @@
     }
 
     function finish(rank) {
+        $('pl').classList.remove('fit'); $('pl').style.height = '';
         // ისტორიაში ეს გვერდი მთავარით ჩანაცვლდება — „უკან“ აღარ დააბრუნებს დამდგენ ტესტზე
         try { history.replaceState(null, '', DASH); } catch (e) {}
         dots(TOTAL);

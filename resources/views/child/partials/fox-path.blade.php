@@ -3,12 +3,13 @@
      states: [true|false...] (პასუხგაცემული?). ერთხელ იტვირთება (ტესტი, დამდგენი ტესტი). --}}
 @once
 <style>
-.fp { position: relative; height: 178px; border-radius: 0 0 30px 30px; overflow: hidden; user-select: none; -webkit-user-select: none;
+.fp { position: relative; height: var(--fp-h, 178px); border-radius: 28px; overflow: hidden; user-select: none; -webkit-user-select: none;
     background: linear-gradient(180deg, #BDE7FF 0%, #E3F5FF 62%, #FFF6EC 62%); }
 .fp svg.fp-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fp-stone { position: absolute; width: var(--s, 26px); height: var(--s, 26px); margin: calc(var(--s, 26px) / -2) 0 0 calc(var(--s, 26px) / -2); border-radius: 50%;
     background: #fff; border: 4px solid #E2590F; box-sizing: border-box; padding: 0; cursor: pointer; z-index: 2;
     box-shadow: 0 3px 0 rgba(122, 58, 6, .25); transition: background .25s, transform .25s; }
+.ks-fitting, .ks-fitting * { transition: none !important; animation: none !important; }
 .fp-stone.done { background: #E2590F; }
 .fp-stone.done::after { content: ''; position: absolute; left: 30%; top: 12%; width: 24%; height: 46%; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .fp-stone.now { transform: scale(1.25); box-shadow: 0 0 0 5px rgba(255, 255, 255, .7), 0 3px 0 rgba(122, 58, 6, .25); }
@@ -23,10 +24,43 @@
 .fp-cheer { position: absolute; z-index: 5; transform: translate(-50%, -100%); margin-top: -86px; background: #fff; border-radius: 14px; padding: 5px 10px;
     font-size: 12.5px; font-weight: 900; color: #C24A0A; white-space: nowrap; box-shadow: 0 3px 0 rgba(0, 0, 0, .08); animation: fpCheer 2.2s ease forwards; }
 @keyframes fpCheer { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
-@media (min-width: 900px) { .fp { height: 210px; border-radius: 30px; } .fp-fox { width: 70px; height: 70px; margin: -92px 0 0 -35px; } }
+@media (min-width: 900px) { .fp { height: var(--fp-h, 210px); border-radius: 30px; } .fp-fox { width: 70px; height: 70px; margin: -92px 0 0 -35px; } }
 @media (prefers-reduced-motion: reduce) { .fp-fox { transition: none; } .fp-fox.hop svg { animation: none; } }
 </style>
 <script>
+/**
+ * KsFit — გვერდი არ უნდა ისქროლებოდეს: ყუთი ეკრანის სიმაღლეზე ზუსტად ეტევა (ბავშვის ქვედა მენიუს გათვალისწინებით),
+ * მიმდინარე ბარათი კი, თუ კითხვა დიდია, ტექსტს და ღილაკებს ამცირებს (--qs), ბოლო შემთხვევაში — ბარათის შიგნით სქროლი.
+ */
+window.KsFit = function (box, getCard) {
+    function reserved() {
+        var t = document.querySelector('.ks-ctabs');
+        if (t) { var cs = getComputedStyle(t); if (cs.display !== 'none' && cs.position === 'fixed') return t.getBoundingClientRect().height + 10; }
+        return 14;
+    }
+    function run() {
+        if (window.scrollY) window.scrollTo(0, 0);
+        var top = box.getBoundingClientRect().top + window.scrollY;
+        var h = Math.max(360, window.innerHeight - top - reserved());
+        box.style.height = h + 'px';
+        var over = document.documentElement.scrollHeight - window.innerHeight;
+        if (over > 0) box.style.height = Math.max(360, h - over) + 'px';
+        var c = getCard && getCard();
+        if (!c) return;
+        // ჯერ პასუხის ღილაკები პატარავდება (--qs, ~0.65-მდე), ტექსტი ნაკლებად (--qt, 0.8-მდე) — რომ წაკითხვადი დარჩეს
+        function set(s) { c.style.setProperty('--qs', s.toFixed(2)); c.style.setProperty('--qt', Math.max(.8, 1 - (1 - s) * .4).toFixed(2)); }
+        // გაზომვისას ანიმაციები (transition) გამორთულია — თორემ ზომა ძველი ჩანს და ზედმეტად პატარავდება
+        c.classList.add('ks-fitting');
+        c.style.overflowY = 'hidden';
+        var s = 1; set(s);
+        while (c.scrollHeight > c.clientHeight + 1 && s > .66) { s -= .04; set(s); }   // ღილაკები ძალიან არ პატარავდება — დანარჩენი ბარათის შიგნით ისქროლება
+        if (c.scrollHeight > c.clientHeight + 1) c.style.overflowY = 'auto';
+        void c.offsetHeight;
+        c.classList.remove('ks-fitting');
+    }
+    var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(run, 120); });
+    return run;
+};
 window.KsFoxPath = function (el, opts) {
     opts = opts || {};
     var FOX = '<svg width="100%" height="100%" viewBox="0 0 120 120" aria-hidden="true"><path d="M22 18 L48 40 L26 56 Z" fill="#F26B1D"/><path d="M98 18 L72 40 L94 56 Z" fill="#F26B1D"/><path d="M28 26 L42 40 L30 48 Z" fill="#FFD9BF"/><path d="M92 26 L78 40 L90 48 Z" fill="#FFD9BF"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#F26B1D"/><path d="M20 70 Q40 66 60 86 Q80 66 100 70 Q96 100 60 104 Q24 100 20 70 Z" fill="#FFFFFF"/><circle cx="45" cy="62" r="6" fill="#1D1A17"/><circle cx="75" cy="62" r="6" fill="#1D1A17"/><circle cx="47" cy="60" r="2" fill="#FFFFFF"/><circle cx="77" cy="60" r="2" fill="#FFFFFF"/><ellipse cx="60" cy="82" rx="6" ry="4.5" fill="#1D1A17"/><path d="M52 92 Q60 98 68 92" stroke="#1D1A17" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
