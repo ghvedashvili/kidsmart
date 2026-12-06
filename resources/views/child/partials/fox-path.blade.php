@@ -33,18 +33,32 @@
  * მიმდინარე ბარათი კი, თუ კითხვა დიდია, ტექსტს და ღილაკებს ამცირებს (--qs), ბოლო შემთხვევაში — ბარათის შიგნით სქროლი.
  */
 window.KsFit = function (box, getCard) {
+    // ეკრანის ქვედა კიდეზე მიმაგრებული მენიუ (ბავშვის ტაბები ან სხვა) — მის ზემოთ უნდა დავეტიოთ
     function reserved() {
-        var t = document.querySelector('.ks-ctabs');
-        if (t) { var cs = getComputedStyle(t); if (cs.display !== 'none' && cs.position === 'fixed') return t.getBoundingClientRect().height + 10; }
-        return 14;
+        var max = 0, seen = [];
+        [.25, .5, .75].forEach(function (fx) {
+            var els = document.elementsFromPoint ? document.elementsFromPoint(window.innerWidth * fx, window.innerHeight - 3) : [];
+            els.forEach(function (el) {
+                for (var n = el; n && n !== document.body; n = n.parentElement) {
+                    if (seen.indexOf(n) >= 0 || box.contains(n) || n.contains(box)) break;
+                    seen.push(n);
+                    var cs = getComputedStyle(n);
+                    if ((cs.position === 'fixed' || cs.position === 'sticky') && cs.display !== 'none' && cs.visibility !== 'hidden') {
+                        var r = n.getBoundingClientRect();
+                        if (r.bottom >= window.innerHeight - 4 && r.height < window.innerHeight / 2) max = Math.max(max, window.innerHeight - r.top);
+                        break;
+                    }
+                }
+            });
+        });
+        return Math.round(max) + (max ? 8 : 14);
     }
     function run() {
         if (window.scrollY) window.scrollTo(0, 0);
-        var top = box.getBoundingClientRect().top + window.scrollY;
-        var h = Math.max(360, window.innerHeight - top - reserved());
-        box.style.height = h + 'px';
-        var over = document.documentElement.scrollHeight - window.innerHeight;
-        if (over > 0) box.style.height = Math.max(360, h - over) + 'px';
+        var top = box.getBoundingClientRect().top + window.scrollY, res = reserved();
+        // ყუთის ქვედა კიდე = ეკრანის ქვედა კიდე (ქვედა მენიუს ზემოთ) — ქვედა ღილაკები ყოველთვის ჩანს
+        document.documentElement.style.setProperty('--ks-res', res + 'px');
+        box.style.height = Math.max(300, window.innerHeight - top - res) + 'px';
         var c = getCard && getCard();
         if (!c) return;
         // ჯერ პასუხის ღილაკები პატარავდება (--qs, ~0.65-მდე), ტექსტი ნაკლებად (--qt, 0.8-მდე) — რომ წაკითხვადი დარჩეს

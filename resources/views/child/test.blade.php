@@ -169,7 +169,7 @@ body, html { background: #FFF6EC !important; }
 /* ── გვერდი არ ისქროლება: ფორმა = ეკრანის სიმაღლე, ბარათი ავსებს დარჩენილს, დიდი კითხვა პატარავდება (--qs) ── */
 body { padding-bottom: 0 !important; }
 body.ks-child .ks-child-shell { padding-bottom: 0 !important; }
-#testForm { display: flex; flex-direction: column; overflow: hidden; }
+#testForm { display: flex; flex-direction: column; }
 .fp-shell { flex: 0 0 auto; width: 100%; }
 .fp { --fp-h: clamp(100px, 20vh, 178px); }
 .wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; padding: 18px 0 6px; }
@@ -184,7 +184,7 @@ body.ks-child .ks-child-shell { padding-bottom: 0 !important; }
 .q-card .opt-btn { min-height: calc(62px * var(--qs, 1)); padding: calc(12px * var(--qs, 1)) 10px; font-size: calc(clamp(1.1rem, 4.2vw, 1.35rem) * var(--qs, 1)); }
 .q-card .num-ans-wrap { margin-top: calc(16px * var(--qs, 1)); }
 .q-card .num-ans-inp { height: calc(62px * var(--qs, 1)); }
-.tnav { flex: 0 0 auto; width: 100%; margin: 10px auto 0; padding: 0; }
+.tnav { flex: 0 0 auto; width: 100%; margin: 10px auto 0; padding: 0 0 4px; position: sticky; bottom: var(--ks-res, 12px); z-index: 20; }
 .tnote { flex: 0 0 auto; margin: 6px auto 0; padding: 0; font-size: 13px; }
 .submit-wrap { display: none !important; }
 .tnav .submit-btn { position: static; display: none; width: auto; height: 50px; padding: 0 22px; margin: 0; border-radius: 25px; font-size: 15px; box-shadow: 0 3px 0 #8A3407; animation: none; }
