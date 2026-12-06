@@ -33,6 +33,7 @@
  * მიმდინარე ბარათი კი, თუ კითხვა დიდია, ტექსტს და ღილაკებს ამცირებს (--qs), ბოლო შემთხვევაში — ბარათის შიგნით სქროლი.
  */
 window.KsFit = function (box, getCard) {
+    var lastRes = null;
     // ეკრანის ქვედა კიდეზე მიმაგრებული მენიუ (ბავშვის ტაბები ან სხვა) — მის ზემოთ უნდა დავეტიოთ
     function reserved() {
         var max = 0, seen = [];
@@ -56,6 +57,7 @@ window.KsFit = function (box, getCard) {
     function run() {
         if (window.scrollY) window.scrollTo(0, 0);
         var top = box.getBoundingClientRect().top + window.scrollY, res = reserved();
+        lastRes = res;
         // ყუთის ქვედა კიდე = ეკრანის ქვედა კიდე (ქვედა მენიუს ზემოთ) — ქვედა ღილაკები ყოველთვის ჩანს
         document.documentElement.style.setProperty('--ks-res', res + 'px');
         box.style.height = Math.max(300, window.innerHeight - top - res) + 'px';
@@ -75,12 +77,14 @@ window.KsFit = function (box, getCard) {
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(run, 120); });
     // პირველ ჩატვირთვაზე ზედა ნაწილი (შრიფტები, ზედა ზოლი, სურათები) შეიძლება მოგვიანებით გაიზარდოს —
     // მაშინ ყუთი ეკრანს ქვემოთ გადიოდა და ქვედა ღილაკები („გამოტოვება“) აღარ ჩანდა. ხელახლა ვზომავთ.
+    // ქვედა მენიუ გვერდის ბოლოშია და პირველი გაზომვისას ჯერ არ არსებობს — ამიტომ მის სიმაღლესაც ვამოწმებთ
     var lastTop = null;
     function recheck() {
         var top = Math.round(box.getBoundingClientRect().top + window.scrollY);
         var bottom = box.getBoundingClientRect().bottom;
-        if (top !== lastTop || bottom > window.innerHeight + 1) { lastTop = top; run(); }
+        if (top !== lastTop || reserved() !== lastRes || bottom > window.innerHeight + 1) { lastTop = top; run(); }
     }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', recheck);
     window.addEventListener('load', recheck);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(recheck);
     [150, 500, 1200].forEach(function (ms) { setTimeout(recheck, ms); });
