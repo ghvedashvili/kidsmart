@@ -120,6 +120,33 @@ body.ks-child .hdr { border: 1px solid #ECE9E4; border-radius: 20px; margin: 0 a
 /* დასრულების ღილაკი ეკრანის ქვედა კიდეზეა მიმაგრებული და სქროლვისას არ მოძრაობს
    (sticky — მთელი ფორმის ფარგლებში; მობილურზე ქვედა მენიუს ზემოთ დგას) */
 .q-card.q-miss { outline: 3px solid #E2590F; outline-offset: 3px; }
+
+/* ── თითო კითხვა (როგორც დონის დამდგენში): ბურთულები ზემოთ, გამოტოვება და დაბრუნება ── */
+.prog-bar-wrap { display: none !important; }
+.hdr-in { flex-direction: column; align-items: stretch; gap: 6px; }
+.hdr-lbl { text-align: center; }
+.tdots { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
+.tdot { flex: 0 0 auto; width: var(--d, 22px); height: var(--d, 22px); border-radius: 50%; border: 3px solid #FFC49A; background: #fff; box-sizing: border-box; padding: 0; cursor: pointer; position: relative; transition: background .25s, border-color .25s, transform .25s; }
+.tdot.done { background: var(--t-orange); border-color: var(--t-orange); }
+.tdot.done::after { content: ''; position: absolute; left: 32%; top: 14%; width: 22%; height: 45%; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.tdot.now { border-color: var(--t-orange); transform: scale(1.3); box-shadow: 0 0 0 4px rgba(226, 89, 15, .15); }
+.tdot.done.now { background: var(--t-orange); }
+.tdot:focus-visible { outline: 3px solid #2B2622; outline-offset: 2px; }
+.tln { flex: 1 1 auto; min-width: 2px; height: 4px; margin: 0 2px; border-radius: 2px; background: #FFE3CC; transition: background .25s; }
+.tln.done { background: var(--t-orange); }
+.tcount { text-align: center; font-size: 12.5px; font-weight: 800; color: #6B625A; }
+.q-card { display: none; }
+.q-card.cur { display: block; animation: tIn .22s ease; }
+@keyframes tIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.tnav { max-width: 720px; margin: -8px auto 0; padding: 0 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; box-sizing: border-box; }
+.tnav button { height: 50px; padding: 0 20px; border-radius: 25px; border: 2px solid #ECE9E4; background: #fff; font-family: inherit; font-size: 15px; font-weight: 900; color: var(--t-ink); cursor: pointer; }
+.tnav button:hover:not(:disabled) { border-color: var(--t-ink); }
+.tnav button:disabled { opacity: .35; cursor: default; }
+.tnav .tnext { background: var(--t-orange); border-color: var(--t-orange); color: #fff; }
+.tnav .tnext:hover:not(:disabled) { background: var(--t-orange-s); border-color: var(--t-orange-s); }
+.tnav .tnext.skip { background: #fff; color: var(--t-orange-s); border-color: #FFC49A; }
+.tnote { max-width: 720px; margin: 12px auto 0; padding: 0 16px; text-align: center; font-size: 14px; font-weight: 800; color: #8A3407; box-sizing: border-box; }
+@media (max-width: 420px) { .tnav button { padding: 0 14px; font-size: 14px; } }
 .submit-wrap {
     position: sticky; bottom: 16px; z-index: 60;
     max-width: 720px; margin: 0 auto; padding: 0 16px 16px;
@@ -175,6 +202,8 @@ body.ks-child .submit-wrap { bottom: 16px; }
             <div class="prog-bar-fill" id="progFill"></div>
             <div class="prog-ball" id="progBall"></div>
         </div>
+        <div class="tdots" id="tDots" role="navigation" aria-label="კითხვები"></div>
+        <div class="tcount" id="tCount" aria-live="polite"></div>
     </div>
 </div>
 
@@ -336,6 +365,12 @@ body.ks-child .submit-wrap { bottom: 16px; }
     @endforeach
 </div>
 
+<div class="tnav">
+    <button type="button" id="tPrev" aria-label="წინა კითხვა">← უკან</button>
+    <button type="button" class="tnext" id="tNext">შემდეგი →</button>
+</div>
+<div class="tnote" id="tNote" hidden></div>
+
 <div class="submit-wrap">
     <button type="submit" class="submit-btn" id="submitBtn">
         ✓ პასუხების გაგზავნა
@@ -486,7 +521,7 @@ ksForm.addEventListener('keydown', function (e) {
     const card = e.target.closest('.q-card') || ksForm;
     const ins = Array.from(card.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([readonly]):not([disabled])'));
     const next = ins[ins.indexOf(e.target) + 1];
-    if (next) next.focus(); else e.target.blur();
+    if (next) next.focus(); else { e.target.blur(); tGoNext(); }
 });
 
 // ტესტი არ დასრულდება, სანამ ყველა კითხვას არ აქვს პასუხი
@@ -496,11 +531,91 @@ ksForm.addEventListener('submit', function (e) {
         e.preventDefault();
         ksMissNote(miss.length);
         miss.forEach(c => c.classList.add('q-miss'));
-        miss[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        tGo(tCards.indexOf(miss[0]));
         setTimeout(() => miss.forEach(c => c.classList.remove('q-miss')), 2500);
         return;
     }
     localStorage.removeItem(CACHE_KEY);
 });
+
+// ── თითო კითხვა: ბურთულები (პასუხგაცემული — სავსე, გამოტოვებული/დარჩენილი — ცარიელი), უკან/გამოტოვება ──
+const tCards = Array.from(document.querySelectorAll('.q-card'));
+let tCur = 0;
+const tDotSize = tCards.length > 16 ? 14 : (tCards.length > 12 ? 17 : 22);
+function tDone(i) { return ksCardDone(tCards[i]); }
+function tRefresh() {
+    const box = document.getElementById('tDots');
+    box.innerHTML = '';
+    box.style.setProperty('--d', tDotSize + 'px');
+    let done = 0;
+    tCards.forEach((c, i) => {
+        const d = tDone(i);
+        if (d) done++;
+        c.classList.toggle('answered', d);
+        if (i) {
+            const ln = document.createElement('span');
+            ln.className = 'tln' + (d && tDone(i - 1) ? ' done' : '');
+            box.appendChild(ln);
+        }
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tdot' + (d ? ' done' : '') + (i === tCur ? ' now' : '');
+        b.setAttribute('aria-label', 'კითხვა ' + (i + 1) + (d ? ' — პასუხი გაცემულია' : ' — პასუხი არ არის'));
+        if (i === tCur) b.setAttribute('aria-current', 'step');
+        b.addEventListener('click', () => tGo(i));
+        box.appendChild(b);
+    });
+    const left = tCards.length - done;
+    document.getElementById('tCount').textContent = 'კითხვა ' + (tCur + 1) + ' / ' + tCards.length + (left ? ' · უპასუხო: ' + left : ' · ყველას უპასუხე!');
+    document.getElementById('tPrev').disabled = tCur === 0;
+    const nx = document.getElementById('tNext');
+    const curDone = tDone(tCur);
+    nx.classList.toggle('skip', !curDone);
+    nx.textContent = curDone ? 'შემდეგი →' : 'გამოტოვება →';
+    nx.hidden = !left && curDone && tCur === tCards.length - 1;
+    const note = document.getElementById('tNote');
+    if (left && tCur === tCards.length - 1 && curDone) { note.textContent = 'გამოტოვებული კითხვები ცარიელი ბურთულებითაა — დააჭირე და დაუბრუნდი 🙂'; note.hidden = false; }
+    else note.hidden = true;
+    document.getElementById('submitBtn').classList.toggle('vis', !left);
+}
+function tGo(i) {
+    if (i < 0 || i >= tCards.length) return;
+    tCur = i;
+    tCards.forEach((c, k) => c.classList.toggle('cur', k === i));
+    tRefresh();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const inp = tCards[i].querySelector('input:not([type=hidden]):not([type=radio]):not([readonly]):not([disabled])');
+    if (inp && !String(inp.value).trim() && window.matchMedia('(pointer:fine)').matches) setTimeout(() => inp.focus({ preventScroll: true }), 60);
+}
+// შემდეგი: ჯერ შემდეგი უპასუხო (წრიულად); ბოლოზე — პირველ გამოტოვებულზე
+function tGoNext() {
+    if (tCur < tCards.length - 1) return tGo(tCur + 1);
+    const miss = tCards.findIndex((c, k) => !tDone(k));
+    if (miss >= 0 && miss !== tCur) tGo(miss); else tRefresh();
+}
+function tGoNextUnanswered() {
+    for (let k = 1; k <= tCards.length; k++) {
+        const j = (tCur + k) % tCards.length;
+        if (!tDone(j)) return tGo(j);
+    }
+    tRefresh();
+    document.getElementById('submitBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+document.getElementById('tPrev').addEventListener('click', () => tGo(tCur - 1));
+document.getElementById('tNext').addEventListener('click', tGoNext);
+ksForm.addEventListener('input', tRefresh);
+ksForm.addEventListener('change', (e) => {
+    tRefresh();
+    // არჩევითზე პასუხის შემდეგ — ავტომატურად შემდეგ უპასუხოზე
+    if (e.target.type === 'radio') {
+        const at = tCur;
+        setTimeout(() => { if (tCur === at) tGoNextUnanswered(); }, 380);
+    }
+});
+// დაწყება — პირველი უპასუხო კითხვიდან (გვერდის განახლებისას პასუხები ქეშიდან ბრუნდება)
+(function () {
+    const first = tCards.findIndex((c, k) => !tDone(k));
+    tGo(first >= 0 ? first : 0);
+})();
 </script>
 @endsection
