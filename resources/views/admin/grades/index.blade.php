@@ -14,6 +14,12 @@
                 <span style="font-size:40px;line-height:1;font-weight:900;font-stretch:68%;">{{ $grade->number }}</span>
                 <span style="font-size:15px;font-weight:800;">{{ $grade->name }}</span>
                 <span style="font-size:13px;color:var(--ks-ink-2);">მაქს. დონე: <b>{{ $grade->max_level }}</b></span>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;" aria-label="წოდებები">
+                    @for($__l = 1; $__l <= max(1, (int) $grade->max_level); $__l++)
+                    @php $__rk = $grade->rank($__l); @endphp
+                    <span title="დონე {{ $__l }}" style="display:inline-flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800;">⭐ {{ $__rk['number'] }}@if($__rk['name'])<span style="font-weight:700;color:var(--ks-ink-2);">{{ $__rk['name'] }}</span>@endif</span>
+                    @endfor
+                </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <form method="POST" action="{{ route('admin.grades.toggle', $grade) }}" style="display:flex;align-items:center;gap:8px;">
                         @csrf @method('PATCH')
@@ -38,7 +44,8 @@
                 @csrf @method('PUT')
                 <div class="ks-field"><label class="ks-label" for="gn{{ $grade->id }}">№</label><input type="number" id="gn{{ $grade->id }}" name="number" class="ks-input" value="{{ $grade->number }}" min="1" max="12" required></div>
                 <div class="ks-field"><label class="ks-label" for="gm{{ $grade->id }}">სახელი</label><input type="text" id="gm{{ $grade->id }}" name="name" class="ks-input" value="{{ $grade->name }}" required></div>
-                <div class="ks-field"><label class="ks-label" for="gl{{ $grade->id }}">მაქს. დონე</label><input type="number" id="gl{{ $grade->id }}" name="max_level" class="ks-input" value="{{ $grade->max_level }}" min="1" max="5" required></div>
+                <div class="ks-field"><label class="ks-label" for="gl{{ $grade->id }}">მაქს. დონე</label><input type="number" id="gl{{ $grade->id }}" name="max_level" class="ks-input" value="{{ $grade->max_level }}" min="1" max="5" required data-rank-max></div>
+                <div class="ks-field" data-rank-names data-grade-number="{{ $grade->number }}" data-names='@json((object) ($grade->level_names ?? []))'><span class="ks-label">წოდებების სახელები <small style="font-weight:600;">(არასავალდებულო)</small></span></div>
                 <div style="display:flex;gap:8px;">
                     <button type="submit" class="ks-btn ks-btn-primary ks-btn-sm">შენახვა</button>
                     <button type="button" class="ks-btn ks-btn-ghost ks-btn-sm" onclick="gradeCancel({{ $grade->id }})">გაუქმება</button>
@@ -55,11 +62,13 @@
         <h2 class="ks-h2">კლასის დამატება</h2>
         <div class="ks-field"><label class="ks-label" for="gNum">ნომერი (1–12)</label><input type="number" id="gNum" name="number" class="ks-input" min="1" max="12" value="{{ old('number') }}" required></div>
         <div class="ks-field"><label class="ks-label" for="gName">სახელი</label><input type="text" id="gName" name="name" class="ks-input" placeholder="მაგ: VI კლასი" value="{{ old('name') }}" required></div>
-        <div class="ks-field"><label class="ks-label" for="gMax">მაქსიმალური დონე (1–5)</label><input type="number" id="gMax" name="max_level" class="ks-input" min="1" max="5" value="{{ old('max_level', \App\Models\Grade::DEFAULT_MAX_LEVEL) }}" required></div>
+        <div class="ks-field"><label class="ks-label" for="gMax">მაქსიმალური დონე (1–5)</label><input type="number" id="gMax" name="max_level" class="ks-input" min="1" max="5" value="{{ old('max_level', \App\Models\Grade::DEFAULT_MAX_LEVEL) }}" required data-rank-max></div>
+        <div class="ks-field" data-rank-names data-grade-number="" data-names='@json((object) old('level_names', []))'><span class="ks-label">წოდებების სახელები <small style="font-weight:600;">(არასავალდებულო)</small></span></div>
         <button type="submit" class="ks-btn ks-btn-primary">+ დამატება</button>
         @error('number')<span class="ks-chip ks-chip-red">{{ $message }}</span>@enderror
         @error('max_level')<span class="ks-chip ks-chip-red">{{ $message }}</span>@enderror
         <span class="ks-muted" style="font-size:12px;line-height:1.5;">მაქს. დონე განსაზღვრავს, რამდენ სირთულემდე ავა ბავშვი ამ კლასში და რამდენი დონე გამოჩნდება კითხვის კონსტრუქტორში.</span>
+        <span class="ks-muted" style="font-size:12px;line-height:1.5;">⭐ ბავშვი კლასს და დონეს არ ხედავს — ხედავს წოდებას: კლასი × 10 + დონე (მაგ. 2 კლასი, დონე 3 → 23). სახელი თუ დაარქვი, რიცხვთან ერთად გამოჩნდება.</span>
     </form>
 </div>
 
@@ -70,6 +79,33 @@ function gradeEdit(id) {
     f.style.display = 'flex';
     f.querySelector('input[name="name"]').focus();
 }
+// წოდებების სახელების ველები — იმდენი, რამდენი დონეცაა (მაქს. დონის შეცვლისას ახლდება, აკრეფილი არ იკარგება)
+document.querySelectorAll('[data-rank-names]').forEach(function (box) {
+    var form = box.closest('form'), max = form.querySelector('[data-rank-max]'), num = form.querySelector('input[name="number"]');
+    var names = {};
+    try { names = JSON.parse(box.dataset.names || '{}') || {}; } catch (e) {}
+    function draw() {
+        box.querySelectorAll('.rk-row').forEach(function (r) { var i = r.querySelector('input'); names[i.dataset.l] = i.value; r.remove(); });
+        var n = Math.max(1, Math.min(5, parseInt(max.value, 10) || 1)), g = parseInt(num.value, 10) || 0;
+        for (var l = 1; l <= n; l++) {
+            var row = document.createElement('div');
+            row.className = 'rk-row';
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:6px;';
+            var b = document.createElement('b');
+            b.style.cssText = 'min-width:44px;font-size:13px;';
+            b.textContent = '⭐ ' + (g ? g * 10 + l : '·' + l);
+            var inp = document.createElement('input');
+            inp.type = 'text'; inp.className = 'ks-input'; inp.maxLength = 40;
+            inp.name = 'level_names[' + l + ']'; inp.dataset.l = l;
+            inp.placeholder = 'დონე ' + l + ' — სახელი (არ არის აუცილებელი)';
+            inp.value = names[l] || '';
+            row.appendChild(b); row.appendChild(inp); box.appendChild(row);
+        }
+    }
+    max.addEventListener('input', draw);
+    num.addEventListener('input', draw);
+    draw();
+});
 function gradeCancel(id) {
     document.getElementById('gd' + id).style.display = 'flex';
     document.getElementById('ge' + id).style.display = 'none';

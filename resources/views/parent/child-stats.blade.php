@@ -43,12 +43,32 @@
         <div class="ks-cp-acc-h" onclick="toggleSection('secTests')">
             <span class="ks-cp-row-ic" style="background:#FFE3CC;">📋</span>
             <span class="ks-cp-acc-t">ტესტების ისტორია</span>
-            <span class="ks-cp-chip">{{ $totalTests }}</span>
+            <span class="ks-cp-chip">{{ $totalTests + $placements->count() }}</span>
             <i class="bi bi-chevron-right ks-cp-acc-arrow"></i>
         </div>
         <div class="ks-cp-acc-b">
             <div class="ks-cp-list">
-            @forelse($tests as $test)
+            @php
+                // ჩვეულებრივი ტესტები + დონის დამდგენი ტესტები — თარიღით
+                $__hist = $tests->map(fn ($t) => ['k' => 't', 'at' => $t->completed_at, 'x' => $t])
+                    ->concat($placements->map(fn ($p) => ['k' => 'p', 'at' => $p->completed_at, 'x' => $p]))
+                    ->sortByDesc('at')->values();
+            @endphp
+            @forelse($__hist as $__h)
+            @if($__h['k'] === 'p')
+            @php $__p = $__h['x']; $__rk = $__p->resultGrade?->rank((int) $__p->result_level); @endphp
+            <a href="{{ route('child.placement.detail', [$child, $__p]) }}" class="ks-cp-row" style="background:#FFF3EA;box-shadow:none;">
+                <span class="ks-cp-row-ic" style="background:#fff;">🧭</span>
+                <span class="ks-cp-row-b">
+                    <span class="ks-cp-row-t">დონის დამდგენი ტესტი</span>
+                    <span class="ks-cp-row-s">{{ $__p->completed_at->format('d.m.Y · H:i') }} · {{ $__p->resultGrade?->name }}, დონე {{ $__p->result_level }}</span>
+                </span>
+                @if($__rk)<span class="ks-cp-pct mid">⭐ {{ $__rk['number'] }}</span>@endif
+                <i class="bi bi-chevron-right ks-cp-row-end"></i>
+            </a>
+            @continue
+            @endif
+            @php $test = $__h['x']; @endphp
             @php $pct = round($test->correct_count / max($test->total_questions, 1) * 100); @endphp
             <a href="{{ route('child.test.show', [$child, $test]) }}" class="ks-cp-row" style="background:#F7F6F3;box-shadow:none;">
                 <span class="ks-cp-row-ic" style="background:#fff;">{{ $test->theme?->icon ?? '📝' }}</span>

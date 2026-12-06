@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Grade;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class GradeController extends Controller
@@ -20,8 +21,10 @@ class GradeController extends Controller
             'number'    => 'required|integer|min:1|max:12|unique:grades,number',
             'name'      => 'required|string|max:100',
             'max_level' => 'required|integer|min:1|max:5',
+            'level_names'   => 'nullable|array',
+            'level_names.*' => 'nullable|string|max:40',
         ]);
-        Grade::create($data);
+        Grade::create($this->withNames($data));
         return back()->with('success', 'კლასი დაემატა');
     }
 
@@ -31,9 +34,25 @@ class GradeController extends Controller
             'number'    => ['required', 'integer', 'min:1', 'max:12', Rule::unique('grades', 'number')->ignore($grade->id)],
             'name'      => 'required|string|max:100',
             'max_level' => 'required|integer|min:1|max:5',
+            'level_names'   => 'nullable|array',
+            'level_names.*' => 'nullable|string|max:40',
         ]);
-        $grade->update($data);
+        $grade->update($this->withNames($data));
         return back()->with('success', 'კლასი განახლდა');
+    }
+
+    /** წოდებების სახელები — მხოლოდ 1..max_level, ცარიელები ამოიღება (მიგრაციამდე ველი არ ინახება) */
+    private function withNames(array $data): array
+    {
+        $names = [];
+        foreach ((array) ($data['level_names'] ?? []) as $lvl => $name) {
+            $lvl = (int) $lvl;
+            $name = trim((string) $name);
+            if ($lvl >= 1 && $lvl <= (int) $data['max_level'] && $name !== '') $names[(string) $lvl] = $name;
+        }
+        unset($data['level_names']);
+        if (Schema::hasColumn('grades', 'level_names')) $data['level_names'] = $names ?: null;
+        return $data;
     }
 
     public function toggleActive(Grade $grade)

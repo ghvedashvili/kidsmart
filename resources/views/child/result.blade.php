@@ -109,6 +109,7 @@ a.rs-tile:hover { color: #2B2622; filter: brightness(.98); }
     $__lblBg  = $pct >= 70 ? '#DFF5E3;color:#14612F' : ($pct >= 50 ? '#FFF1C2;color:#6B4A00' : '#FDE2E2;color:#A12626');
     $__newAch = $achievement_result['new_achievements'] ?? [];
     $__lvl    = $achievement_result['level_change'] ?? null;
+    $__rank   = $achievement_result['rank'] ?? null;
 @endphp
 
 <header class="rs-head">
@@ -173,9 +174,9 @@ a.rs-tile:hover { color: #2B2622; filter: brightness(.98); }
         </div>
         @endif
         @if($__lvl === 'grade_up')
-        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🎓 გილოცავ! ახალ ეტაპზე გადახვედი — ახლა უფრო საინტერესო კითხვები გელოდება!</div>
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🎓 გილოცავ!@if($__rank) ახალი წოდება — <b>⭐ {{ $__rank['label'] }}</b>!@endif ახლა უფრო საინტერესო კითხვები გელოდება!</div>
         @elseif($__lvl === 'up')
-        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 შესანიშნავია! ახლა ცოტა უფრო რთული კითხვები გელოდება</div>
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 შესანიშნავია!@if($__rank) ახალი წოდება — <b>⭐ {{ $__rank['label'] }}</b>!@endif ახლა ცოტა უფრო რთული კითხვები გელოდება</div>
         @elseif($__lvl === 'down')
         <div class="rs-level" style="background:#FFF1C2;color:#6B4A00;">💪 კითხვები ცოტა გამარტივდება — ივარჯიშე და დაბრუნდები!</div>
         @endif

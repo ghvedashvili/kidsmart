@@ -568,6 +568,7 @@
     if (session('test_done'))   $__toasts[] = ['type' => 'ok',   'text' => session('test_done')];
     if (session('child_added')) $__toasts[] = ['type' => 'ok',   'text' => session('child_added')];
     if (session('test_error'))  $__toasts[] = ['type' => 'err',  'text' => session('test_error')];
+    if (session('error'))       $__toasts[] = ['type' => 'err',  'text' => session('error')];
     foreach ((array) session('grade_change_notice', []) as $__notice) {
         $__toasts[] = ['type' => 'warn', 'text' => $__notice];
     }
@@ -693,6 +694,7 @@
             if (!$__dates->contains($__cur->format('Y-m-d'))) { $__cur = $__cur->copy()->subDay(); }
             while ($__dates->contains($__cur->format('Y-m-d'))) { $__streak++; $__cur = $__cur->copy()->subDay(); }
             $__max    = (int) ($__s?->grade?->max_level ?? \App\Models\Grade::DEFAULT_MAX_LEVEL);
+            $__pls    = app(\App\Services\PlacementService::class)->parentStatus($child);
             $__todayDone = $__all->filter(fn($t) => $t->completed_at->isToday())->count();
             $__coins  = (int) floor($__s?->coins ?? 0);
             $__kidPending = $__allPending->where('child_id', $child->id);
@@ -730,7 +732,7 @@
                 onclick="document.getElementById('avatarModal{{ $child->id }}').classList.add('open')">@include('partials.kid-av', ['k' => $child])</button>
             <div class="ks-pd-kid-t">
                 <b>{{ $child->name }}</b>
-                <span>{{ $__s?->grade?->name ?? 'კლასი —' }}{{ $__s ? ' · დონე ' . $__s->difficulty . '/' . $__max : '' }}</span>
+                <span>{{ $__s?->grade?->name ?? 'კლასი —' }}{{ $__s ? ' · დონე ' . $__s->difficulty . '/' . $__max : '' }}{{ $__s?->rank() ? ' · წოდება ' . $__s->rank()['label'] : '' }}</span>
             </div>
             @if(!$child->is_active)
             <button type="button" class="ks-pd-chip off" onclick="document.getElementById('plansModal').classList.add('open')">⊘ გათიშულია · გეგმა ↑</button>
@@ -738,6 +740,12 @@
             <span class="ks-pd-chip ok"><i class="bi bi-check-lg"></i> დღეს დაწერა</span>
             @else
             <span class="ks-pd-chip wait"><i class="bi bi-clock"></i> დღეს ჯერ არა</span>
+            @endif
+            @if($__pls['pending'])
+            <span class="ks-pd-chip wait" title="სანამ არ დაწერს, დღის ტესტი დაკეტილია">🧭 დონის დამდგენი ტესტი ელოდება</span>
+            @endif
+            @if($__pls['can_retake'])
+            <button type="button" class="ks-pd-chip ok" style="cursor:pointer;" onclick="document.getElementById('retakeModal{{ $child->id }}').classList.add('open')">🔁 დონის თავიდან დადგენა</button>
             @endif
             <div class="ks-pd-kid-act">
                 @if(auth()->user()->isAdmin() && $child->is_active)
@@ -753,6 +761,37 @@
                     onclick="document.getElementById('editChildModal{{ $child->id }}').classList.add('open')"><i class="bi bi-gear"></i></button>
             </div>
         </div>
+
+        @if($__pls['can_retake'])
+        @push('modals')
+        <div id="retakeModal{{ $child->id }}" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+            <div class="mbox ks-add" role="dialog" aria-modal="true" aria-labelledby="retakeT{{ $child->id }}">
+                <div class="ks-add-head">
+                    <h2 id="retakeT{{ $child->id }}">დონის თავიდან დადგენა</h2>
+                    <button type="button" class="ks-set-x" aria-label="დახურვა" onclick="document.getElementById('retakeModal{{ $child->id }}').classList.remove('open')">✕</button>
+                </div>
+                <form method="POST" action="{{ route('child.placement.retake', $child) }}" style="display:flex;flex-direction:column;gap:12px;">
+                    @csrf
+                    @if($__pls['last'])
+                    <p class="ks-add-note" style="margin:0;">ბოლო შედეგი: <b>{{ $__pls['last']->resultGrade?->name }} · დონე {{ $__pls['last']->result_level }}@if($__pls['last']->resultGrade) · წოდება {{ $__pls['last']->resultGrade->rank($__pls['last']->result_level)['label'] }}@endif</b></p>
+                    @endif
+                    <p class="ks-add-note" style="margin:0;">{{ $child->name }} დონის დამდგენ ტესტს ({{ \App\Services\PlacementService::TOTAL }} კითხვა) თავიდან დაწერს. <b>კლასი სწორად არის არჩეული?</b> თუ რეგისტრაციისას შეცდომით აირჩიეთ, აქ შეცვალეთ — ტესტი ამ კლასის პირველი დონიდან დაიწყება.</p>
+                    @php $__plg = $child->childSetting?->placement_grade_id ?: $child->childSetting?->grade_id; @endphp
+                    <label class="ks-set-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;">
+                        <span style="font-weight:800;">კლასი</span>
+                        <select name="grade_id" required style="height:46px;border-radius:14px;border:2px solid #ECE9E4;padding:0 12px;font-family:inherit;font-size:15px;font-weight:700;">
+                            @foreach($grades->reject(fn ($g) => $g->is_sorting) as $grade)
+                            <option value="{{ $grade->id }}" @selected($__plg == $grade->id)>{{ $grade->name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <p class="ks-add-note" style="margin:0;font-size:12px;">თავიდან დაწერა შეიძლება დღეში ერთხელ და მხოლოდ მანამ, სანამ {{ $child->name }} პირველ ჩვეულებრივ ტესტს დაწერს.</p>
+                    <button type="submit" class="ks-btn ks-btn-primary" style="height:48px;border-radius:24px;">თავიდან დაწერა</button>
+                </form>
+            </div>
+        </div>
+        @endpush
+        @endif
 
         @if($child->child_code)
         @push('modals')
@@ -798,7 +837,7 @@
             </div>
             <div class="ks-pd-kpi">
                 <span>დონე</span><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b>
-                <small>{{ $__s?->grade?->name ?? '' }}</small>
+                <small>{{ $__s?->grade?->name ?? '' }}{{ $__s?->rank() ? ' · ⭐ ' . $__s->rank()['number'] : '' }}</small>
             </div>
             <div class="ks-pd-kpi">
                 <span>ზედიზედ დღეები</span><b>{{ $__streak }}</b>
@@ -1143,6 +1182,15 @@ a.ks-pd-kpi:hover { color: #2B2622; box-shadow: 0 2px 0 #E2DED7, 0 0 0 2px #FFF3
                         @endforeach
                     </div>
                 </div>
+                @if($es?->grade_id && \App\Services\PlacementService::ready())
+                {{-- კლასს დონის დამდგენი ტესტი ადგენს — მშობელი მხოლოდ თავიდან დაწერისას ასწორებს --}}
+                <div class="ks-set-row">
+                    <label>კლასი</label>
+                    <input type="hidden" name="grade_id" value="{{ $es->grade_id }}">
+                    <span style="font-weight:800;">{{ $es->grade?->name }} · დონე {{ $es->difficulty }}@if($es->rank()) · წოდება {{ $es->rank()['label'] }}@endif</span>
+                </div>
+                <p style="margin:-4px 0 0;font-size:12px;color:#6B625A;line-height:1.5;">კლასს და დონეს დონის დამდგენი ტესტი ადგენს, შემდეგ კი შედეგების მიხედვით თავად იცვლება.</p>
+                @else
                 <div class="ks-set-row">
                     <label for="egid{{ $child->id }}">კლასი</label>
                     <select id="egid{{ $child->id }}" name="grade_id" required>
@@ -1151,6 +1199,7 @@ a.ks-pd-kpi:hover { color: #2B2622; box-shadow: 0 2px 0 #E2DED7, 0 0 0 2px #FFF3
                         @endforeach
                     </select>
                 </div>
+                @endif
                 @if($themes->where('is_active', true)->count())
                 @php $__selTheme = count($eThemeIds) ? $eThemeIds[0] : ($defaultThemeId ?? null); @endphp
                 <div class="ks-set-row">

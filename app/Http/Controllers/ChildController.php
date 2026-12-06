@@ -53,6 +53,8 @@ class ChildController extends Controller
             'grade_id'       => $data['grade_id'],
             'difficulty'     => $data['difficulty'] ?? 1,
             'tests_per_week' => $data['tests_per_week'] ?? 3,
+            // ახალი ბავშვი ჯერ დონის დამდგენ ტესტს წერს — მშობლის კლასის პირველი დონიდან
+            ...(\App\Services\PlacementService::ready() ? ['needs_placement' => true, 'placement_grade_id' => $data['grade_id']] : []),
         ]);
 
         $themeIds = $data['theme_ids'] ?? [];

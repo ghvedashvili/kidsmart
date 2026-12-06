@@ -50,7 +50,14 @@
 
 <div class="ks-home">
     {{-- მონაცემები: ზედიზედ დღეები · მონეტები (→ მარკეტი) · მედლები (→ მედლები) --}}
-    <div class="kh-stats">
+    @php $__rank = $setting?->rank(); @endphp
+    <div class="kh-stats"@if($__rank) style="grid-template-columns:repeat(4,minmax(0,1fr));"@endif>
+        @if($__rank)
+        <div class="kh-stat" title="შენი წოდება">
+            <span style="font-size:24px;line-height:26px;" aria-hidden="true">⭐</span>
+            <b>{{ $__rank['number'] }}</b><span style="text-align:center;line-height:1.25;overflow-wrap:anywhere;padding:0 2px;">{{ $__rank['name'] ?? 'წოდება' }}</span>
+        </div>
+        @endif
         <div class="kh-stat">
             <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1 4 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-3 2-4.5 2-7.5 1.5 1 2.6 2.2 3 3.4.6-2.2.5-4.6.5-6.9z" fill="{{ $streak > 0 ? '#F26B1D' : '#D9D4CC' }}"/></svg>
             <b>{{ $streak }}</b><span>დღე ზედიზედ</span>
@@ -77,9 +84,13 @@
                 გამარჯობა, {{ $__u->name }}!
             </span>
             <span class="kh-mission-eyebrow">დღევანდელი მისია</span>
+            @php $__needsPl = \App\Services\PlacementService::needs($__u); @endphp
             @if(!$setting || !$setting->grade_id)
                 <span class="kh-mission-title">მალე</span>
                 <span class="kh-mission-sub">მშობელმა ჯერ პარამეტრები არ დააყენა</span>
+            @elseif($__needsPl)
+                <span class="kh-mission-title">🧭 დავიწყოთ!</span>
+                <span class="kh-mission-sub">{{ \App\Services\PlacementService::TOTAL }} კითხვა — გავიგოთ, საიდან დაიწყოს შენი მისიები</span>
             @elseif($activeTest)
                 <span class="kh-mission-title">ტესტი დღეს</span>
                 <span class="kh-mission-sub">დაწყებულია — დაასრულე!</span>
@@ -93,7 +104,9 @@
         </div>
         @if($setting && $setting->grade_id)
         <div class="kh-mission-act">
-            @if($activeTest)
+            @if($__needsPl)
+                <a href="{{ route('placement.show') }}" class="kh-go" aria-label="დონის დამდგენი ტესტის დაწყება"><i class="bi bi-arrow-right"></i></a>
+            @elseif($activeTest)
                 <a href="{{ route('test.show', $activeTest) }}" class="kh-go" aria-label="ტესტის გაგრძელება"><i class="bi bi-arrow-right"></i></a>
             @elseif($__done)
                 <a href="{{ $__canMore ? route('test.start') : route('my.test.show', $__todayTest) }}" class="kh-go" aria-label="{{ $__canMore ? 'ახალი ტესტი' : 'ტესტის ნახვა' }}"><i class="bi {{ $__canMore ? 'bi-arrow-right' : 'bi-check-lg' }}"></i></a>

@@ -123,6 +123,7 @@ class AchievementService
             'difficulty'        => $setting->difficulty,
             'grade_name'        => Grade::find($setting->grade_id)?->name,
             'level_change'      => $levelChange,
+            'rank'              => $setting->fresh()?->rank(),   // ბავშვს უჩანს წოდება (კლასი×10 + დონე)
         ];
     }
 

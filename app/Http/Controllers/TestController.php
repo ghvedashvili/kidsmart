@@ -25,6 +25,11 @@ class TestController extends Controller
             return redirect()->route('test.show', $existing);
         }
 
+        // ჯერ დონის დამდგენი ტესტი
+        if (\App\Services\PlacementService::needs($child)) {
+            return redirect()->route('placement.show');
+        }
+
         $setting  = $child->childSetting;
         $required = $setting?->tests_per_week ?? 0;
 
@@ -160,9 +165,10 @@ class TestController extends Controller
                     'up'       => '🚀 ' . $child->name . '-ის დონე აიწია',
                     default    => '📶 ' . $child->name . '-ის დონე შეიცვალა',
                 },
-                $result['level_change'] === 'grade_up'
+                ($result['level_change'] === 'grade_up'
                     ? 'ახალი კლასი: ' . ($result['grade_name'] ?? '') . ' · დონე 1'
-                    : 'ახალი დონე: ' . ($result['difficulty'] ?? ''),
+                    : 'ახალი დონე: ' . ($result['difficulty'] ?? ''))
+                    . (! empty($result['rank']) ? ' · წოდება ' . $result['rank']['label'] : ''),
             ];
         }
         foreach ($child->parents as $parent) {

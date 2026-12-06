@@ -160,6 +160,7 @@ Route::middleware(['auth', 'role.permission'])->group(function () {
     Route::get('/children/{child}/olympiad-stats',        [ChildSettingsController::class, 'olympiadStats'])->name('child.olympiad-stats');
     Route::get('/children/{child}/achievements',          [ChildSettingsController::class, 'achievements'])->name('child.achievements');
     Route::get('/children/{child}/tests/{test}',         [ChildSettingsController::class, 'showTest'])->name('child.test.show');
+    Route::get('/children/{child}/placements/{placement}', [ChildSettingsController::class, 'showPlacement'])->name('child.placement.detail');
     Route::put('/children/{child}/settings',    [ChildSettingsController::class, 'update'])->name('child.settings.update');
     Route::put('/children/{child}/avatar',      [ChildSettingsController::class, 'updateAvatar'])->name('child.avatar.update');
     Route::delete('/children/{child}',          [ChildSettingsController::class, 'destroy'])->name('child.destroy');
@@ -225,6 +226,12 @@ Route::middleware(['auth', 'role.permission'])->group(function () {
     Route::get('/market',                                [MarketController::class, 'childIndex'])->name('market.child');
     // მარკეტი — child buys
     Route::post('/market/items/{item}/buy',              [MarketController::class, 'buy'])->name('market.buy');
+
+    // დონის დამდგენი ტესტი (ბავშვი) + თავიდან დაწერა (მშობელი)
+    Route::get('/placement',            [\App\Http\Controllers\PlacementController::class, 'show'])->name('placement.show');
+    Route::get('/placement/question',   [\App\Http\Controllers\PlacementController::class, 'question'])->name('placement.question');
+    Route::post('/placement/answer',    [\App\Http\Controllers\PlacementController::class, 'answer'])->name('placement.answer');
+    Route::post('/children/{child}/placement/retake', [\App\Http\Controllers\PlacementController::class, 'retake'])->name('child.placement.retake');
 
     // ტესტი
     Route::get('/test/start',           [TestController::class, 'start'])->name('test.start');

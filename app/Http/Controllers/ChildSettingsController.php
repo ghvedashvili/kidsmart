@@ -84,6 +84,11 @@ class ChildSettingsController extends Controller
             ->latest('completed_at')
             ->get();
 
+        // დონის დამდგენი ტესტები — ისტორიაში ცალკე ჩანაწერად (საშუალოში არ ითვლება)
+        $placements = \App\Services\PlacementService::ready()
+            ? \App\Models\PlacementTest::with(['resultGrade', 'startGrade'])->where('child_id', $child->id)->whereNotNull('completed_at')->latest('completed_at')->get()
+            : collect();
+
         $totalTests  = $tests->count();
         $avgScore    = $totalTests > 0
             ? round($tests->avg(fn($t) => $t->correct_count / max($t->total_questions, 1) * 100))
@@ -138,7 +143,7 @@ class ChildSettingsController extends Controller
         $gradeHistory = ChildGradeHistory::where('user_id', $child->id)->orderBy('created_at')->get()->keyBy('grade_id');
 
         return view('parent.child-stats', compact(
-            'child', 'tests', 'totalTests', 'avgScore', 'todayCount', 'required', 'topicStats',
+            'child', 'tests', 'placements', 'totalTests', 'avgScore', 'todayCount', 'required', 'topicStats',
             'oldGrades', 'oldGradeTests', 'gradeHistory'
         ));
     }
@@ -188,6 +193,15 @@ class ChildSettingsController extends Controller
         $this->authorizeChild($child);
 
         return view('parent.child-achievements', ['child' => $child] + $service->wallFor($child));
+    }
+
+    /** დონის დამდგენი ტესტის დეტალები (მშობელი) */
+    public function showPlacement(User $child, \App\Models\PlacementTest $placement)
+    {
+        $this->authorizeChild($child);
+        abort_if($placement->child_id !== $child->id || ! $placement->completed_at, 404);
+
+        return view('parent.child-placement', ['child' => $child, 'placement' => $placement->load('resultGrade', 'startGrade')]);
     }
 
     public function showTest(User $child, Test $test)
@@ -263,6 +277,11 @@ class ChildSettingsController extends Controller
         }
 
         $oldSetting   = ChildSetting::where('user_id', $child->id)->first();
+        // კლასს მშობელი აღარ ცვლის — მას დონის დამდგენი ტესტი ადგენს (თავიდან დაწერისას შეიძლება კლასის გასწორება)
+        if ($oldSetting?->grade_id && \App\Services\PlacementService::ready()) {
+            $data['grade_id']   = $oldSetting->grade_id;
+            $data['difficulty'] = $oldSetting->difficulty;
+        }
         $gradeChanged = $oldSetting && $oldSetting->grade_id && $oldSetting->grade_id != ($data['grade_id'] ?? null);
         $warnings     = [];
 

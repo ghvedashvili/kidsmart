@@ -136,7 +136,7 @@
 <div class="pa">
     <div class="ks-cp-hero purple">
         <span class="ks-cp-hero-ic" aria-hidden="true">📊</span>
-        <span class="ks-cp-eyebrow">{{ $child->name }} · {{ $__s?->grade?->name ?? 'კლასი —' }}</span>
+        <span class="ks-cp-eyebrow">{{ $child->name }} · {{ $__s?->grade?->name ?? 'კლასი —' }}@if($__s?->rank()) · წოდება {{ $__s->rank()['label'] }}@endif</span>
         <h1 class="ks-cp-title">ანალიტიკა</h1>
     </div>
     @include('parent.partials.kid-switcher')
@@ -145,7 +145,7 @@
         <div><b>{{ $totalTestsCount }}</b><span>ტესტი სულ</span></div>
         <div><b>{{ $__avgAll !== null ? $__avgAll . '%' : '—' }}</b><span>საშუალო შედეგი</span></div>
         <div><b>{{ min($__todayDone, 1) }}/1</b><span>დღეს</span></div>
-        <div><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b><span>დონე</span></div>
+        <div><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b><span>დონე{{ $__s?->rank() ? ' · ⭐ ' . $__s->rank()['number'] : '' }}</span></div>
         <div><b>{{ $__streak }}</b><span>დღე ზედიზედ</span></div>
     </div>
 

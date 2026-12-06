@@ -10,7 +10,7 @@ class ChildSetting extends Model
     protected $fillable = [
         'user_id', 'grade_id', 'difficulty', 'tests_per_week', 'unlimited_tests', 'coins', 'difficulty_streak',
         'topic_rotation', 'tests_since_level_review', 'practice_topic_rotation', 'template_rotation',
-        'practice_template_rotation', 'parent_notify',
+        'practice_template_rotation', 'parent_notify', 'needs_placement', 'placement_grade_id',
     ];
 
     protected $casts = [
@@ -21,6 +21,7 @@ class ChildSetting extends Model
         'coins'                       => 'float',
         'unlimited_tests'             => 'boolean',
         'parent_notify'               => 'array',
+        'needs_placement'             => 'boolean',
     ];
 
     /** მშობლის შეტყობინებების ტიპები (key => სათაური პარამეტრებში) */
@@ -47,5 +48,11 @@ class ChildSetting extends Model
     public function grade(): BelongsTo
     {
         return $this->belongsTo(Grade::class);
+    }
+
+    /** ბავშვის წოდება (კლასი×10 + დონე, სახელით თუ აქვს) — null, თუ კლასი ჯერ არ არის არჩეული */
+    public function rank(): ?array
+    {
+        return $this->grade ? $this->grade->rank(max(1, (int) $this->difficulty)) : null;
     }
 }
