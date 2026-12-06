@@ -360,7 +360,8 @@
     function loop(now) {
         raf = requestAnimationFrame(loop);
         if (!running) return;
-        var dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+        // ნამდვილი დრო: სხვა ჩანართზე გადასვლისას / ჩაკეცვისას დრო არ ჩერდება
+        var dt = Math.max(0, (now - lastT) / 1000); lastT = now;
         if (busy) { tick(true); return; }
         tLeft -= dt;
         tick(true);
@@ -395,7 +396,6 @@
     }
 
     $('nmGo').addEventListener('click', start);
-    document.addEventListener('visibilitychange', function () { lastT = performance.now(); });
     fit(); hud();
     window.__nm = { buildRound: buildRound, RULES: RULES };   // ტესტებისთვის
 })();

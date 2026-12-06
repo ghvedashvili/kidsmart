@@ -112,7 +112,11 @@
     .fb-t b { font-size:1.35rem; font-weight:900; }
     .fb-t span { font-size:.95rem; font-weight:700; opacity:.9; }
     .fb-chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
-    .fb-chips i { font-style:normal; background:#fff; border-radius:99px; padding:3px 10px; font-size:.85rem; font-weight:900; }
+    .fb-chips i { font-style:normal; background:#fff; border-radius:99px; padding:4px 12px; font-size:.95rem; font-weight:900; display:inline-flex; align-items:center; gap:5px; line-height:1.2; }
+    .fb-chips i.coin { color:#8A5A00; box-shadow:0 2px 0 rgba(0,0,0,.06); }
+    .fb-coin { width:20px; height:20px; flex:0 0 auto; }
+    .feedback.correct .fb-t { flex-direction:row; flex-wrap:wrap; align-items:center; column-gap:12px; }
+    .feedback.correct .fb-chips { margin-top:0; }
     @keyframes fbJump { 0%,100% { transform:translateY(0); } 40% { transform:translateY(-18px) rotate(-8deg); } }
     @keyframes fbTilt { 0%,100% { transform:rotate(0); } 30% { transform:rotate(-10deg); } 60% { transform:rotate(8deg); } }
     .confetti { position:fixed; z-index:2000; top:-14px; width:9px; height:15px; border-radius:2px; pointer-events:none; animation: cfFall 1.6s cubic-bezier(.3,.6,.6,1) forwards; }
@@ -589,6 +593,8 @@ function postAnswer(body) {
 // ── Show feedback ─────────────────────────────────────────────────────────
 let ksStreak = 0;
 const KS_FOX = '<svg class="fb-fox" viewBox="0 0 120 120" aria-hidden="true"><path d="M22 18 L48 40 L26 56 Z" fill="#F26B1D"/><path d="M98 18 L72 40 L94 56 Z" fill="#F26B1D"/><path d="M28 26 L42 40 L30 48 Z" fill="#FFD9BF"/><path d="M92 26 L78 40 L90 48 Z" fill="#FFD9BF"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#F26B1D"/><path d="M20 70 Q40 66 60 86 Q80 66 100 70 Q96 100 60 104 Q24 100 20 70 Z" fill="#FFFFFF"/><circle cx="45" cy="62" r="6" fill="#1D1A17"/><circle cx="75" cy="62" r="6" fill="#1D1A17"/><circle cx="47" cy="60" r="2" fill="#FFFFFF"/><circle cx="77" cy="60" r="2" fill="#FFFFFF"/><ellipse cx="60" cy="82" rx="6" ry="4.5" fill="#1D1A17"/><path d="M52 92 Q60 98 68 92" stroke="#1D1A17" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+// 🪙 emoji ზოგ კომპიუტერზე (Windows) ცარიელ კვადრატად ჩანს — მონეტა SVG-ით
+const KS_COIN = '<svg class="fb-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#F5A50F"/><circle cx="12" cy="12" r="7.6" fill="#FFC23D" stroke="#E08E00" stroke-width="1.4"/><path d="M12 7.6v8.8M9.6 9.8h4.2M9.6 14.2h4.2" stroke="#B86E00" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const KS_PRAISE = ['ბრწყინვალე! 🎉', 'ზუსტად! ⭐', 'ყოჩაღ! 👏', 'შესანიშნავია! 🚀', 'მაგარია! 💪', 'სწორია! 🎯', 'ჭკვიანი ხარ! 🧠', 'ასე გააგრძელე! 🔥', 'ვაუ, როგორ სწრაფად! ⚡', 'ჩემპიონი! 🏆', 'შენ ეს შეგიძლია! 🌟', 'ერთად წინ! 🦊'];
 const KS_SOFT = ['თითქმის! 😊', 'ახლოს იყავი! 🙂', 'არაუშავს, ვცადოთ შემდეგი! 💛', 'შეცდომით ვსწავლობთ! 📚'];
 function ksEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -614,7 +620,7 @@ function showFeedback(data) {
     if (data.correct) {
         ksStreak++;
         fb.className = 'feedback correct';
-        const chips = (data.coins > 0 ? '<i>🪙 +' + ksEsc(data.coins) + '</i>' : '') + (ksStreak >= 2 ? '<i>🔥 ' + ksStreak + ' ზედიზედ!</i>' : '');
+        const chips = (data.coins > 0 ? '<i class="coin">' + KS_COIN + '+' + ksEsc(data.coins) + '</i>' : '') + (ksStreak >= 2 ? '<i>🔥 ' + ksStreak + ' ზედიზედ!</i>' : '');
         // მელია ბილიკზე ამბობს შექებას და შემდეგ ქვაზე ხტება
         pSeg[pIdx] = true; pIdx++; pDraw();
         pPath.cheer(pIdx >= 5 ? '5 კითხვა გავიარეთ! 🎉' : KS_PRAISE[Math.floor(Math.random() * KS_PRAISE.length)]);

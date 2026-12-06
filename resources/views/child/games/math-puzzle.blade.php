@@ -324,7 +324,7 @@
     var sfx = { tap: function () { tone(520, .07); }, good: function () { tone(660, .12); setTimeout(function () { tone(880, .18); }, 110); }, bad: function () { tone(180, .28, 'triangle'); } };
 
     // ── თამაშის მდგომარეობა ──
-    var round, lives, sec, timer, busy, P, BEST = @json($__best);
+    var mpT0 = 0, round, lives, sec, timer, busy, P, BEST = @json($__best);
     function renderTop() {
         $('mpDots').innerHTML = '<span class="mp-score" aria-label="ამოხსნილი"><i class="bi bi-star-fill"></i>' + (round - 1) + '</span><span class="mp-lvl">დონე ' + stageOf(round) + '</span>';
         var h = '';
@@ -336,7 +336,9 @@
         round = 1; lives = LIVES; sec = 0; busy = false;
         $('mpOv').hidden = true;
         clearInterval(timer);
-        timer = setInterval(function () { sec++; }, 1000);
+        // დრო საათით ითვლება — სხვა ჩანართზე / ჩაკეცილ გვერდზეც არ ჩერდება
+        mpT0 = Date.now();
+        timer = setInterval(function () { sec = Math.floor((Date.now() - mpT0) / 1000); }, 1000);
         setupRound();
     }
     function setupRound() {
@@ -603,6 +605,7 @@
     }
     function finish() {
         clearInterval(timer);
+        sec = Math.floor((Date.now() - mpT0) / 1000);
         busy = true;
         var score = round - 1, rec = score > BEST;
         $('mpMIc').textContent = rec ? '🏆' : '💪';

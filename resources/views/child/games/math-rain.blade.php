@@ -256,13 +256,21 @@
 
     function loop(now) {
         if (!running) return;
+        // სხვა ჩანართზე / ჩაკეცილ გვერდზე თამაში არ ჩერდება: დაბრუნებისას გამოტოვებული დრო
+        // პატარა ნაბიჯებით „ითვლება“ (წვეთები ჩამოვარდა, სიცოცხლე დაიკარგა) — როგორც ნამდვილ დროში
+        var gap = now - lastT;
+        if (gap > 120) {
+            var t0 = lastT, sim = 0, max = Math.min(gap, 10 * 60 * 1000);
+            while (running && sim < max - 50) { sim += 50; update(50, t0 + sim); }
+            lastT = t0 + sim;
+            if (!running) return;
+        }
         var dt = Math.min(50, now - lastT);   // ჩანართიდან დაბრუნებისას ყველაფერი ერთბაშად არ ჩამოვარდეს
         lastT = now;
         update(dt, now);
         render();
         if (running) requestAnimationFrame(loop);
     }
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { lastT = performance.now(); } });
 
     function finish() {
         running = false;

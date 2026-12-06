@@ -26,7 +26,7 @@
 .fp-lbl { position: absolute; left: 16px; top: 12px; z-index: 4; background: rgba(255, 255, 255, .85); border-radius: 99px; padding: 5px 12px;
     font-size: 13px; font-weight: 900; color: #2B2622; }
 .fp-cheer { position: absolute; z-index: 5; transform: translate(-50%, -100%); margin-top: -86px; background: #fff; border-radius: 14px; padding: 5px 10px;
-    font-size: 12.5px; font-weight: 900; color: #C24A0A; white-space: nowrap; box-shadow: 0 3px 0 rgba(0, 0, 0, .08); animation: fpCheer 2.2s ease forwards; }
+    font-size: 13.5px; font-weight: 900; color: #C24A0A; white-space: nowrap; box-shadow: 0 3px 0 rgba(0, 0, 0, .08); animation: fpCheer 2.2s ease forwards; }
 @keyframes fpCheer { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (min-width: 900px) { .fp { height: var(--fp-h, 210px); border-radius: 30px; } .fp-fox { width: 70px; height: 70px; margin: -92px 0 0 -35px; } }
 @media (prefers-reduced-motion: reduce) { .fp-fox { transition: none; } .fp-fox.hop svg { animation: none; } }
@@ -260,7 +260,16 @@ window.KsFoxPath = function (el, opts) {
             var c = document.createElement('div');
             c.className = 'fp-cheer'; c.textContent = text;
             c.style.left = Math.max(70, Math.min(el.clientWidth - 70, p[0])) + 'px'; c.style.top = p[1] + 'px';
-            el.appendChild(c); setTimeout(function () { c.remove(); }, 2300);
+            el.appendChild(c);
+            // მელია ზედა კიდესთანაა და ბუშტი სურათს გარეთ (მოჭრილი) გადის — მაშინ მელიის გვერდით
+            if (fox && c.offsetTop - c.offsetHeight < 4) {
+                var fw = fox.offsetWidth, w = c.offsetWidth, fx = p[0], cy = fox.offsetTop + fox.offsetHeight / 2;
+                c.style.marginTop = '0'; c.style.transform = 'translateY(-50%)'; c.style.top = cy + 'px';
+                // შუისკენ — რომ კუთხის წარწერებს (თემა, კითხვის ნომერი) არ გადაეფაროს
+                var right = fx < el.clientWidth / 2 ? fx + fw / 2 + 8 + w <= el.clientWidth - 6 : fx - fw / 2 - 8 - w < 6;
+                c.style.left = (right ? fx + fw / 2 + 8 : Math.max(6, fx - fw / 2 - 8 - w)) + 'px';
+            }
+            setTimeout(function () { c.remove(); }, 2300);
         }
     };
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (states.length) { draw(); if (opts.onMove) opts.onMove(pts[Math.min(cur, pts.length - 1)][0], el.clientWidth); } }, 120); });
