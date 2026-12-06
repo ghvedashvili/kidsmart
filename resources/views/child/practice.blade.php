@@ -68,6 +68,9 @@
     .feedback { margin:12px 16px 0; padding:14px 18px; border-radius:18px; font-weight:800; font-size:1.05rem; display:none; }
     .feedback.correct { background:#E8F7EE; color:#14532D; }
     .feedback.wrong   { background:#FFF5EE; color:#8A3407; border:2px dashed #FFC49A; }
+    #qCard { position: relative; box-shadow: 0 8px 0 #F3E3D3, 0 18px 30px rgba(226, 89, 15, .06); margin-top: 18px; }
+    #qCard::before { content: ''; position: absolute; top: -11px; left: var(--tail, 40px); width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); border-radius: 4px; transition: left .5s cubic-bezier(.4, 0, .2, 1); }
+    #pPath { --fp-h: clamp(120px, 22vh, 190px); }
     /* რეაქცია პასუხზე: მელია, შექება, მონეტა, ზედიზედ */
     .fb-in { display:flex; align-items:center; gap:14px; }
     .fb-fox { flex:0 0 auto; width:62px; height:62px; }
@@ -139,6 +142,10 @@
     <div class="topic-tag" id="topicTag"></div>
     @endif
 
+    @include('child.partials.fox-path')
+    {{-- მელიას ბილიკი: 5 ქვა; ყოველ პასუხზე მელია ხტება, 5 კითხვის შემდეგ ფონი იცვლება (7 სცენა) --}}
+    <div class="fp" id="pPath" style="margin:12px 0 4px;"></div>
+
     <div class="spinner show" id="spinner">⏳ იტვირთება...</div>
 
     <div class="q-card" id="qCard" style="display:none;">
@@ -193,7 +200,26 @@ const CSRF  = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 let currentQ = null;
 
 // ── Load question ────────────────────────────────────────────────────────
+// ── მელიას ბილიკი ──
+let pScene = KsDayScene(), pSeg = [], pIdx = 0;
+const pPath = KsFoxPath(document.getElementById('pPath'), {
+    scene: pScene, showScene: true,
+    onMove: (x) => {
+        const c = document.getElementById('qCard'), pr = document.getElementById('pPath').getBoundingClientRect(), cr = c.getBoundingClientRect();
+        if (cr.width) c.style.setProperty('--tail', Math.max(30, Math.min(cr.width - 30, pr.left + x - cr.left)) + 'px');
+    },
+});
+function pDraw() {
+    const st = [0, 1, 2, 3, 4].map(i => pSeg[i] === undefined ? false : pSeg[i]);
+    pPath.update(st, Math.min(pIdx, 4), 'ვარჯიში · ' + Math.min(pIdx + 1, 5) + ' / 5');
+}
 async function loadQuestion() {
+    // 5 კითხვა გავლილია → ახალი ადგილი
+    if (pIdx >= 5) {
+        pScene++; pSeg = []; pIdx = 0;
+        pPath.setScene(pScene); pDraw();
+        pPath.cheer('ახალი ადგილი — ' + pPath.sceneName(pScene) + '! ✨');
+    }
     showSpinner();
     document.getElementById('feedback').style.display  = 'none';
     document.getElementById('nextBtn').style.display   = 'none';
@@ -215,6 +241,7 @@ async function loadQuestion() {
 function renderQuestion(q) {
     document.getElementById('spinner').classList.remove('show');
     document.getElementById('qCard').style.display = 'block';
+    pDraw();
 
     const topicTag = document.getElementById('topicTag');
     if (topicTag) topicTag.textContent = q.topic_name ? '📘 ' + q.topic_name : '';
@@ -518,8 +545,8 @@ function postAnswer(body) {
 // ── Show feedback ─────────────────────────────────────────────────────────
 let ksStreak = 0;
 const KS_FOX = '<svg class="fb-fox" viewBox="0 0 120 120" aria-hidden="true"><path d="M22 18 L48 40 L26 56 Z" fill="#F26B1D"/><path d="M98 18 L72 40 L94 56 Z" fill="#F26B1D"/><path d="M28 26 L42 40 L30 48 Z" fill="#FFD9BF"/><path d="M92 26 L78 40 L90 48 Z" fill="#FFD9BF"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#F26B1D"/><path d="M20 70 Q40 66 60 86 Q80 66 100 70 Q96 100 60 104 Q24 100 20 70 Z" fill="#FFFFFF"/><circle cx="45" cy="62" r="6" fill="#1D1A17"/><circle cx="75" cy="62" r="6" fill="#1D1A17"/><circle cx="47" cy="60" r="2" fill="#FFFFFF"/><circle cx="77" cy="60" r="2" fill="#FFFFFF"/><ellipse cx="60" cy="82" rx="6" ry="4.5" fill="#1D1A17"/><path d="M52 92 Q60 98 68 92" stroke="#1D1A17" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
-const KS_PRAISE = ['ბრწყინვალე! 🎉', 'ზუსტად! ⭐', 'ყოჩაღ! 👏', 'შესანიშნავია! 🚀', 'მაგარია! 💪', 'სწორია! 🎯'];
-const KS_SOFT = ['თითქმის! 😊', 'ახლოს იყავი! 🙂', 'არაუშავს! 💛'];
+const KS_PRAISE = ['ბრწყინვალე! 🎉', 'ზუსტად! ⭐', 'ყოჩაღ! 👏', 'შესანიშნავია! 🚀', 'მაგარია! 💪', 'სწორია! 🎯', 'ჭკვიანი ხარ! 🧠', 'ასე გააგრძელე! 🔥', 'ვაუ, როგორ სწრაფად! ⚡', 'ჩემპიონი! 🏆', 'შენ ეს შეგიძლია! 🌟', 'ერთად წინ! 🦊'];
+const KS_SOFT = ['თითქმის! 😊', 'ახლოს იყავი! 🙂', 'არაუშავს, ვცადოთ შემდეგი! 💛', 'შეცდომით ვსწავლობთ! 📚'];
 function ksEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function ksConfetti() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -544,14 +571,18 @@ function showFeedback(data) {
         ksStreak++;
         fb.className = 'feedback correct';
         const chips = (data.coins > 0 ? '<i>🪙 +' + ksEsc(data.coins) + '</i>' : '') + (ksStreak >= 2 ? '<i>🔥 ' + ksStreak + ' ზედიზედ!</i>' : '');
-        fb.innerHTML = '<div class="fb-in">' + KS_FOX + '<div class="fb-t"><b>' + KS_PRAISE[Math.floor(Math.random() * KS_PRAISE.length)] + '</b>'
-            + (chips ? '<div class="fb-chips">' + chips + '</div>' : '') + '</div></div>';
+        // მელია ბილიკზე ამბობს შექებას და შემდეგ ქვაზე ხტება
+        pSeg[pIdx] = true; pIdx++; pDraw();
+        pPath.cheer(pIdx >= 5 ? '5 კითხვა გავიარეთ! 🎉' : KS_PRAISE[Math.floor(Math.random() * KS_PRAISE.length)]);
+        fb.innerHTML = '<div class="fb-in"><div class="fb-t"><b>✓ სწორია!</b>' + (chips ? '<div class="fb-chips">' + chips + '</div>' : '') + '</div></div>';
         ksConfetti();
     } else {
         ksStreak = 0;
         fb.className = 'feedback wrong';
         const right = data.correct_answer !== undefined && data.correct_answer !== null ? 'სწორი პასუხია: <b style="font-size:1rem">' + ksEsc(data.correct_answer) + '</b>. ' : '';
-        fb.innerHTML = '<div class="fb-in">' + KS_FOX + '<div class="fb-t"><b>' + KS_SOFT[Math.floor(Math.random() * KS_SOFT.length)] + '</b><span>' + right + 'შემდეგზე აუცილებლად გამოგივა!</span></div></div>';
+        pSeg[pIdx] = 'miss'; pIdx++; pDraw();
+        pPath.cheer(pIdx >= 5 ? '5 კითხვა გავიარეთ! 🎉' : KS_SOFT[Math.floor(Math.random() * KS_SOFT.length)]);
+        fb.innerHTML = '<div class="fb-in"><div class="fb-t"><b>' + (right || 'თითქმის! 😊') + '</b><span>შემდეგზე აუცილებლად გამოგივა!</span></div></div>';
     }
 
     document.getElementById('nextBtn').style.display = 'block';

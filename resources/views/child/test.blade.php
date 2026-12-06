@@ -600,6 +600,7 @@ const tCards = Array.from(document.querySelectorAll('.q-card'));
 let tCur = 0, tCheered = {};
 // მელიას ბილიკი; ბუშტის „კუდი“ მელიასკენ იყურება
 const tPath = KsFoxPath(document.getElementById('tPath'), {
+    scene: KsDayScene(),   // ყოველდღე სხვა ფონი
     onPick: (i) => tGo(i),
     onMove: (x) => {
         const card = tCards[tCur]; if (!card) return;

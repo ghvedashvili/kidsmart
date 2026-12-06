@@ -135,6 +135,7 @@
     var $ = function (id) { return document.getElementById(id); };
 
     var path = KsFoxPath($('plPath'), {
+        scene: KsDayScene(),
         onMove: function (x) {
             var c = $('plQ'), pr = $('plPath').getBoundingClientRect(), cr = c.getBoundingClientRect();
             if (cr.width) c.style.setProperty('--tail', Math.max(30, Math.min(cr.width - 30, pr.left + x - cr.left)) + 'px');
