@@ -88,14 +88,19 @@
     .hint-btn:hover { background: #FFF3EA; border-color: #E2590F; }
     #qCard .q-hint { margin: calc(10px * var(--qs, 1)) 0 0; background: #FFF8F1; border-left: 4px solid #FFC23D; border-radius: 0 12px 12px 0; padding: 8px 12px; color: #6B4A00; animation: hintIn .3s ease; }
     @keyframes hintIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    /* განლაგება (ks-cmain) პირდაპირ შვილებს მთელ სიგანეზე ჭიმავს — ვარჯიში დესკტოპზე შუაში, ვიწროდ */
+    @media (min-width: 901px) { body:not(.ks-game) .ks-cmain > #pWrap.wrap { max-width: 760px !important; margin-left: auto !important; margin-right: auto !important; } }
     /* დესკტოპი: ფართო, დიდი ტექსტი, პასუხები ერთ რიგში */
     @media (min-width: 900px) {
-        .wrap { max-width: 860px; }
+        /* ბარათი აღარ იჭიმება მთელ სიმაღლეზე — შიგთავსის ზომისაა, ზედ ბილიკის ქვეშ; პასუხები 2×2 */
+        .wrap { max-width: 760px; }
+        .wrap.fit #qCard { flex: 0 1 auto; min-height: 0; }
+        .wrap.fit .spinner.show { flex: 0 0 auto; padding: 40px 0; }
         #pPath { --fp-h: clamp(140px, 23vh, 210px); }
         .wrap.fit #qCard { padding: calc(30px * var(--qs, 1)) 34px calc(26px * var(--qs, 1)); }
         #qCard .q-text { font-size: calc(1.4rem * var(--qt, 1)); }
-        #qCard .opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-        #qCard .opt-btn { min-height: calc(86px * var(--qs, 1)); font-size: calc(1.55rem * var(--qs, 1)); border-radius: 22px; }
+        #qCard .opts { grid-template-columns: 1fr 1fr; gap: calc(14px * var(--qs, 1)); }
+        #qCard .opt-btn { min-height: calc(72px * var(--qs, 1)); font-size: calc(1.5rem * var(--qs, 1)); border-radius: 22px; }
         .check-btn, .next-btn { max-width: 420px; margin-left: auto !important; margin-right: auto !important; }
     }
     /* რეაქცია პასუხზე: მელია, შექება, მონეტა, ზედიზედ */
@@ -165,9 +170,6 @@
     </div>
     @endif
 
-    @if($type === 'auto')
-    <div class="topic-tag" id="topicTag"></div>
-    @endif
 
     @include('child.partials.fox-path')
     {{-- მელიას ბილიკი: 5 ქვა; ყოველ პასუხზე მელია ხტება, 5 კითხვის შემდეგ ფონი იცვლება (7 სცენა) --}}
@@ -273,8 +275,8 @@ function renderQuestion(q) {
     document.getElementById('qCard').style.display = 'flex';
     pDraw();
 
-    const topicTag = document.getElementById('topicTag');
-    if (topicTag) topicTag.textContent = q.topic_name ? '📘 ' + q.topic_name : '';
+    // თემა — ბილიკის სურათზე, ზედა მარჯვენა კუთხეში (სცენის სახელის ნაცვლად)
+    pPath.setTag(q.topic_name ? '📘 ' + q.topic_name : @json($type === 'pyramid' ? '🔺 პირამიდა' : ($topic?->name ? '📘 ' . $topic->name : '')));
 
     document.getElementById('mcArea').style.display   = 'none';
     document.getElementById('pyrArea').style.display  = 'none';

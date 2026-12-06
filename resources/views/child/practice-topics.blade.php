@@ -34,6 +34,16 @@
     .lp-start-t { flex: 1; display: flex; flex-direction: column; gap: 3px; }
     .lp-start-t b { font-size: 17px; font-weight: 800; }
     .lp-start-t span { font-size: 12px; color: #FFE3CC; line-height: 1.4; }
+    .lp-start-ic { background: #fff; color: #E2590F; }
+    .lp-start-ic i { margin-left: 3px; }
+    /* დესკტოპი: კომპაქტური ღილაკი შუაში, არა მთელ სიგანეზე */
+    @media (min-width: 900px) {
+        .lp-start { align-self: center; width: auto; max-width: 520px; padding: 12px 26px 12px 12px; border-radius: 99px; gap: 14px; }
+        .lp-start::after { display: none; }
+        .lp-start-ic { width: 48px; height: 48px; font-size: 24px; }
+        .lp-start-t b { font-size: 18px; }
+        .lp-start-t span { font-size: 12.5px; }
+    }
     .lp-h { font-size: 18px; font-weight: 800; margin: 4px 0 -4px; }
     .lp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
     .lp-card { position: relative; overflow: hidden; isolation: isolate; text-decoration: none; color: #fff; border-radius: 24px; padding: 16px 16px 14px; min-height: 150px; display: flex; flex-direction: column; gap: 6px;

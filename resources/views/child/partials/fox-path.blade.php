@@ -14,7 +14,7 @@
 .fp-stone.miss { background: #F3E7DA; border-color: #D9B99A; }
 .fp.fp-swap { animation: fpSwap .7s ease; }
 @keyframes fpSwap { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) saturate(.6); } 100% { filter: none; } }
-.fp-scene { position: absolute; right: 14px; top: 12px; z-index: 4; background: rgba(255, 255, 255, .85); border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 900; color: #2B2622; }
+.fp-scene { position: absolute; right: 14px; top: 12px; z-index: 4; background: rgba(255, 255, 255, .88); border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 900; color: #2B2622; max-width: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-stone.done::after { content: ''; position: absolute; left: 30%; top: 12%; width: 24%; height: 46%; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .fp-stone.now { transform: scale(1.25); box-shadow: 0 0 0 5px rgba(255, 255, 255, .7), 0 3px 0 rgba(122, 58, 6, .25); }
 .fp-stone:focus-visible { outline: 3px solid #2B2622; outline-offset: 3px; }
@@ -103,6 +103,7 @@ window.KsFoxPath = function (el, opts) {
     opts = opts || {};
     var FOX = '<svg width="100%" height="100%" viewBox="0 0 120 120" aria-hidden="true"><path d="M22 18 L48 40 L26 56 Z" fill="#F26B1D"/><path d="M98 18 L72 40 L94 56 Z" fill="#F26B1D"/><path d="M28 26 L42 40 L30 48 Z" fill="#FFD9BF"/><path d="M92 26 L78 40 L90 48 Z" fill="#FFD9BF"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#F26B1D"/><path d="M20 70 Q40 66 60 86 Q80 66 100 70 Q96 100 60 104 Q24 100 20 70 Z" fill="#FFFFFF"/><circle cx="45" cy="62" r="6" fill="#1D1A17"/><circle cx="75" cy="62" r="6" fill="#1D1A17"/><circle cx="47" cy="60" r="2" fill="#FFFFFF"/><circle cx="77" cy="60" r="2" fill="#FFFFFF"/><ellipse cx="60" cy="82" rx="6" ry="4.5" fill="#1D1A17"/><path d="M52 92 Q60 98 68 92" stroke="#1D1A17" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
     var states = [], cur = 0, label = '', fox = null, pts = [], lastCur = -1, scene = ((opts.scene || 0) % 7 + 7) % 7;
+    var tag = '';
     // ── 7 სცენა: ცა, მიწა, ბილიკი და მორთულობა (ყველაფერი SVG, ზომას ერგება) ──
     function svgScene(k, w, h) {
         var o = '', i, x;
@@ -205,7 +206,7 @@ window.KsFoxPath = function (el, opts) {
             + '<path d="' + d + '" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="2 12" opacity=".7"/>'
             + '</svg>';
         el.innerHTML = html;
-        if (opts.showScene) { var sn = document.createElement('span'); sn.className = 'fp-scene'; sn.textContent = sc.name; el.appendChild(sn); }
+        if (opts.showScene) { var sn = document.createElement('span'); sn.className = 'fp-scene'; sn.textContent = tag || sc.name; el.appendChild(sn); }
         if (label) { var lb = document.createElement('span'); lb.className = 'fp-lbl'; lb.textContent = label; el.appendChild(lb); }
         pts.forEach(function (p, i) {
             var b = document.createElement('button');
@@ -226,6 +227,12 @@ window.KsFoxPath = function (el, opts) {
         el.style.setProperty('--fox-x', p[0] + 'px');
     }
     var api = {
+        // ზედა მარჯვენა წარწერა სცენის სახელის ნაცვლად (ვარჯიში: კითხვის თემა)
+        setTag: function (t) {
+            tag = t || '';
+            var sn = el.querySelector('.fp-scene');
+            if (sn) sn.textContent = tag || SCENES[scene].name;
+        },
         scenes: SCENES.length,
         sceneName: function (k) { return SCENES[((k % 7) + 7) % 7].name; },
         // ფონის შეცვლა (ვარჯიში: ყოველ 5 კითხვაზე) — მელია ბილიკის დასაწყისში ბრუნდება
