@@ -66,7 +66,7 @@ class AchievementService
 
         $oldGradeIds = collect()
             ->merge(ChildAchievement::where('child_id', $child->id)->whereNotNull('grade_id')->pluck('grade_id'))
-            ->merge(ChildGradeHistory::where('user_id', $child->id)->pluck('grade_id'))
+            ->merge(ChildGradeHistory::real()->where('user_id', $child->id)->pluck('grade_id'))
             ->filter()
             ->unique()
             ->reject(fn ($id) => $currentGradeId && $id == $currentGradeId);

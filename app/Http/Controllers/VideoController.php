@@ -51,7 +51,7 @@ class VideoController extends Controller
 
         $oldGradeIds = collect()
             ->merge($child->tests()->whereNotNull('grade_id')->pluck('grade_id'))
-            ->merge(ChildGradeHistory::where('user_id', $child->id)->pluck('grade_id'))
+            ->merge(ChildGradeHistory::real()->where('user_id', $child->id)->pluck('grade_id'))
             ->filter()
             ->unique()
             ->reject(fn ($id) => $currentGradeId && $id == $currentGradeId);
@@ -67,7 +67,7 @@ class VideoController extends Controller
             ->get()
             ->groupBy('grade_id');
 
-        $gradeHistory = ChildGradeHistory::where('user_id', $child->id)->orderBy('created_at')->get()->keyBy('grade_id');
+        $gradeHistory = ChildGradeHistory::real()->where('user_id', $child->id)->orderBy('created_at')->get()->keyBy('grade_id');
 
         return view('child.history', compact(
             'child', 'tests', 'totalTests', 'avgScore', 'activeTest', 'oldGrades', 'oldGradeTests', 'gradeHistory'

@@ -9,7 +9,15 @@ class ChildGradeHistory extends Model
 {
     protected $table = 'child_grade_history';
 
-    protected $fillable = ['user_id', 'grade_id', 'difficulty', 'tests_completed'];
+    protected $fillable = ['user_id', 'grade_id', 'difficulty', 'tests_completed', 'reason'];
+
+    /** მხოლოდ ნამდვილი კლასიდან გასვლები — დონის დამდგენი ტესტის ჩანაწერების გარეშე */
+    public function scopeReal($q)
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn($this->getTable(), 'reason')
+            ? $q->where(fn ($w) => $w->whereNull('reason')->orWhere('reason', '!=', 'placement'))
+            : $q;
+    }
 
     public function user(): BelongsTo
     {

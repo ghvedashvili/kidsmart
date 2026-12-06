@@ -200,9 +200,9 @@
         @continue($__it['status'] === 'removed')
         @php
             $__st = $__it['status'];
-            // თემა / თემატიკა / დონე — სამივე უნდა იყოს არჩეული, რომ შენახვა გამოჩნდეს
+            // თემა / დონე — ორივე უნდა იყოს არჩეული, რომ შენახვა გამოჩნდეს (თემატიკა არასავალდებულოა)
             $__a = $__it['attrs'];
-            $__missing = array_keys(array_filter(['თემა' => empty($__a['topic_id']), 'თემატიკა' => empty($__a['theme_id']), 'დონე' => empty($__a['difficulty'])]));
+            $__missing = array_keys(array_filter(['თემა' => empty($__a['topic_id']), 'დონე' => empty($__a['difficulty'])]));
             $__ready = ! $__missing;
             $__tpl = e($__it['attrs']['template_text']);
             $__tpl = preg_replace('/\{\{\s*(\w+)\s*\}\}/u', '<code>$1</code>', $__tpl);
@@ -254,8 +254,8 @@
                     </select>
                 </label>
                 <label>თემატიკა
-                    <select name="theme_id" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['theme_id']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
-                        <option value="">— აირჩიე —</option>
+                    <select name="theme_id" form="qiM{{ $__it['index'] }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">— არცერთი —</option>
                         @foreach($themes as $__th)<option value="{{ $__th->id }}" @selected(($__a['theme_id'] ?? null) == $__th->id)>{{ $__th->icon }} {{ $__th->name }}</option>@endforeach
                     </select>
                 </label>

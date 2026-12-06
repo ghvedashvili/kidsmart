@@ -70,7 +70,34 @@
     .feedback.wrong   { background:#FFF5EE; color:#8A3407; border:2px dashed #FFC49A; }
     #qCard { position: relative; box-shadow: 0 8px 0 #F3E3D3, 0 18px 30px rgba(226, 89, 15, .06); margin-top: 18px; }
     #qCard::before { content: ''; position: absolute; top: -11px; left: var(--tail, 40px); width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); border-radius: 4px; transition: left .5s cubic-bezier(.4, 0, .2, 1); }
-    #pPath { --fp-h: clamp(120px, 22vh, 190px); }
+    #pPath { --fp-h: clamp(100px, 19vh, 190px); }
+    /* ── გვერდი არ ისქროლება: .wrap = ეკრანის სიმაღლე, ბარათი ავსებს, დიდი კითხვა პატარავდება (--qs / --qt) ── */
+    body.ks-child .ks-child-shell { padding-bottom: 0 !important; }
+    .wrap.fit { display: flex; flex-direction: column; padding-bottom: 6px; }
+    .wrap.fit > * { flex: 0 0 auto; }
+    .wrap.fit #qCard { flex: 1 1 auto; min-height: 0; flex-direction: column; margin-bottom: 10px; padding: calc(22px * var(--qs, 1)) 18px calc(18px * var(--qs, 1)); }
+    .wrap.fit #qCard > * { flex-shrink: 0; }
+    .wrap.fit .spinner.show { flex: 1 1 auto; }
+    #qCard .q-text { font-size: calc(clamp(1.05rem, 3.4vw, 1.25rem) * var(--qt, 1)); line-height: 1.5; }
+    #qCard .opts { margin-top: calc(14px * var(--qs, 1)); gap: calc(12px * var(--qs, 1)); }
+    #qCard .opt-btn { min-height: calc(62px * var(--qs, 1)); padding: calc(12px * var(--qs, 1)) 10px; font-size: calc(clamp(1.1rem, 4.2vw, 1.35rem) * var(--qs, 1)); }
+    .wrap.fit .feedback { margin-top: 0; padding: 10px 16px; }
+    .wrap.fit .check-btn, .wrap.fit .next-btn { margin-top: 8px; height: 52px; }
+    /* 💡 მინიშნება — დაჭერამდე დამალულია */
+    .hint-btn { align-self: flex-start; margin-top: calc(12px * var(--qs, 1)); border: 2px dashed #FFC49A; background: #FFF8F1; color: #8A3407; border-radius: 99px; padding: 6px 14px; font-family: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; }
+    .hint-btn:hover { background: #FFF3EA; border-color: #E2590F; }
+    #qCard .q-hint { margin: calc(10px * var(--qs, 1)) 0 0; background: #FFF8F1; border-left: 4px solid #FFC23D; border-radius: 0 12px 12px 0; padding: 8px 12px; color: #6B4A00; animation: hintIn .3s ease; }
+    @keyframes hintIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    /* დესკტოპი: ფართო, დიდი ტექსტი, პასუხები ერთ რიგში */
+    @media (min-width: 900px) {
+        .wrap { max-width: 860px; }
+        #pPath { --fp-h: clamp(140px, 23vh, 210px); }
+        .wrap.fit #qCard { padding: calc(30px * var(--qs, 1)) 34px calc(26px * var(--qs, 1)); }
+        #qCard .q-text { font-size: calc(1.4rem * var(--qt, 1)); }
+        #qCard .opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+        #qCard .opt-btn { min-height: calc(86px * var(--qs, 1)); font-size: calc(1.55rem * var(--qs, 1)); border-radius: 22px; }
+        .check-btn, .next-btn { max-width: 420px; margin-left: auto !important; margin-right: auto !important; }
+    }
     /* რეაქცია პასუხზე: მელია, შექება, მონეტა, ზედიზედ */
     .fb-in { display:flex; align-items:center; gap:14px; }
     .fb-fox { flex:0 0 auto; width:62px; height:62px; }
@@ -126,7 +153,7 @@
     @media (max-width: 900px) { .title { font-size: 40px; } .q-card { margin: 14px 0; } .feedback, .check-btn, .next-btn { margin-left: 0; margin-right: 0; width: 100%; } .topbar { padding: 0; } .topic-tag { margin-left: 0; } }
 </style>
 
-<div class="wrap">
+<div class="wrap" id="pWrap">
     {{-- უკან დაბრუნება ზედა ზოლშია (child-shell, ksBackUrl); სათაური „ვარჯიში“ აღარ ჩანს — მხოლოდ თემა --}}
     @if($type !== 'auto')
     <div class="topbar">
@@ -150,7 +177,6 @@
 
     <div class="q-card" id="qCard" style="display:none;">
         <div class="q-label" id="qLabel">კითხვა</div>
-        <div class="q-hint" id="qHint" style="display:none;"></div>
 
         {{-- MC question --}}
         <div id="mcArea" style="display:none;">
@@ -180,6 +206,7 @@
             </div>
         </div>
 
+        {{-- 💡 მინიშნება ბოლოში ჩაისმება (JS) --}}
         {{-- Free-number-input question --}}
         <div id="inputArea" style="display:none;">
             <div class="q-text" id="inputQText"></div>
@@ -200,6 +227,9 @@ const CSRF  = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 let currentQ = null;
 
 // ── Load question ────────────────────────────────────────────────────────
+// ── ეკრანზე ჩატევა (გვერდი არ ისქროლება) ──
+document.getElementById('pWrap').classList.add('fit');
+const pFit = KsFit(document.getElementById('pWrap'), () => { const c = document.getElementById('qCard'); return c.style.display === 'none' ? null : c; });
 // ── მელიას ბილიკი ──
 let pScene = KsDayScene(), pSeg = [], pIdx = 0;
 const pPath = KsFoxPath(document.getElementById('pPath'), {
@@ -240,7 +270,7 @@ async function loadQuestion() {
 // ── Render ───────────────────────────────────────────────────────────────
 function renderQuestion(q) {
     document.getElementById('spinner').classList.remove('show');
-    document.getElementById('qCard').style.display = 'block';
+    document.getElementById('qCard').style.display = 'flex';
     pDraw();
 
     const topicTag = document.getElementById('topicTag');
@@ -252,9 +282,21 @@ function renderQuestion(q) {
     document.getElementById('cwArea').style.display   = 'none';
     document.getElementById('inputArea').style.display = 'none';
 
-    const hintEl = document.getElementById('qHint');
-    if (q.hint) { hintEl.textContent = q.hint; hintEl.style.display = 'block'; }
-    else         { hintEl.style.display = 'none'; }
+    // 💡 მინიშნება — ღილაკით, დაჭერამდე დამალული (ჯერ თვითონ სცადოს)
+    const card = document.getElementById('qCard');
+    card.querySelectorAll('.hint-btn, #qHint').forEach(el => el.remove());
+    if (q.hint) {
+        const hb = document.createElement('button');
+        hb.type = 'button'; hb.className = 'hint-btn'; hb.textContent = '💡 მინიშნება';
+        hb.addEventListener('click', () => {
+            const h = document.createElement('div');
+            h.className = 'q-hint'; h.id = 'qHint'; h.textContent = q.hint;
+            hb.replaceWith(h);
+            pFit();
+        });
+        setTimeout(() => { card.appendChild(hb); pFit(); }, 0);
+    }
+    setTimeout(pFit, 0);
 
     if (q.type === 'mc') {
         document.getElementById('mcArea').style.display  = 'block';
@@ -586,6 +628,7 @@ function showFeedback(data) {
     }
 
     document.getElementById('nextBtn').style.display = 'block';
+    pFit();
 
     showAchievementToasts(data.new_achievements);
 }

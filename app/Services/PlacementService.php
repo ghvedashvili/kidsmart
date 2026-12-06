@@ -201,6 +201,11 @@ class PlacementService
         $pt->completed_at = now();
         $pt->save();
 
+        // კლასების ისტორიაში: „დონის დამდგენი ტესტი“ (ძველი კლასების ლოგიკა ამ ჩანაწერს არ ითვლის — ChildGradeHistory::real)
+        if (\Illuminate\Support\Facades\Schema::hasColumn('child_grade_history', 'reason')) {
+            \App\Models\ChildGradeHistory::create(['user_id' => $child->id, 'grade_id' => $rank['g'], 'difficulty' => $rank['l'], 'tests_completed' => 0, 'reason' => 'placement']);
+        }
+
         $s = $child->childSetting;
         $s->update([
             'grade_id' => $rank['g'],

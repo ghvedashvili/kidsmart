@@ -428,7 +428,10 @@ class TemplateImportService
     /** შედარების მონაცემი: სიტყვები, ასო-წყვილები, ჩონჩხი, ფორმულა (ცვლადის სახელების გარეშე) */
     public static function fingerprint(string $text, ?string $formula): array
     {
-        $sig = self::skeleton($text);
+        // სახელები / საგნები თემატიკის ცვლადებიდან („ანამ“, „ლუკამ“…) ერთნაირ ნიშნად — რომ მხოლოდ სახელით
+        // განსხვავებული კითხვები დუბლიკატად დაიჭიროს
+        $names = self::nameStems();
+        $sig = implode(' ', array_map(fn ($w) => isset($names[self::stem($w)]) ? 'ⓝ' : $w, array_filter(explode(' ', self::skeleton($text)), 'strlen')));
         $words = array_fill_keys(array_filter(explode(' ', $sig), fn ($w) => mb_strlen($w) > 1), true);
         $chars = mb_str_split(str_replace(' ', '', $sig));
         $grams = [];
@@ -436,6 +439,31 @@ class TemplateImportService
         $fx = preg_replace('/\s+/', '', preg_replace('/[A-Za-z_]\w*/', 'v', (string) $formula));
         return ['words' => $words, 'grams' => $grams, 'sig' => $sig, 'fx' => $fx];
     }
+
+    /** @var array<string,bool>|null თემატიკის ცვლადების მნიშვნელობების ფუძეები (სახელები, საგნები) */
+    private static ?array $nameStems = null;
+
+    public static function nameStems(): array
+    {
+        if (self::$nameStems !== null) return self::$nameStems;
+        $idx = [];
+        try {
+            foreach (Theme::with('variables.group')->get() as $th) {
+                foreach ($th->variableMap() as $values) {
+                    foreach ((array) $values as $v) {
+                        $v = trim((string) $v);
+                        if ($v === '' || mb_strlen($v) < 3 || str_contains($v, ' ') || ! preg_match('/^[\x{10D0}-\x{10FF}]+$/u', $v)) continue;
+                        $idx[self::stem($v)] = true;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        return self::$nameStems = $idx;
+    }
+
+    /** დუბლიკატის ზღვარი (%) — იმპორტის გაფრთხილებისთვის */
+    public const DUP_THRESHOLD = 70;
 
     /** 0–100: სიტყვების დამთხვევა (Jaccard) და ასო-წყვილების დამთხვევა (Dice) — უდიდესი */
     public static function similarity(array $a, array $b): float
@@ -471,7 +499,7 @@ class TemplateImportService
         foreach ($this->dupIndex as $ex) {
             if ($exclude && $ex['id'] === $exclude) continue; // საკუთარ თავს არ ვადარებთ
             $p = self::similarity($me, $ex);
-            if ($p >= 80 && (! $best || $p > $best[0] || ($p === $best[0] && $ex['fx'] === $me['fx']))) $best = [$p, $ex];
+            if ($p >= self::DUP_THRESHOLD && (! $best || $p > $best[0] || ($p === $best[0] && $ex['fx'] === $me['fx']))) $best = [$p, $ex];
         }
         if ($best) {
             [$p, $ex] = $best;
@@ -484,7 +512,7 @@ class TemplateImportService
         foreach ($this->batch as $j => $other) {
             if ($j === $index) continue;
             $p = self::similarity($me, $other);
-            if ($p >= 80) {
+            if ($p >= self::DUP_THRESHOLD) {
                 $out[] = ($p >= 100 && $other['fx'] === $me['fx'] ? 'იდენტურია' : 'ძალიან ჰგავს (' . round($p) . '%)') . ' ამავე JSON-ის კითხვა №' . ($j + 1) . '-ს.';
                 break;
             }

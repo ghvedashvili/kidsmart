@@ -59,6 +59,24 @@ class QuestionReviewController extends Controller
     {
         $this->onlyAdmin();
         $data = $request->validate(['comment' => 'required|string|max:1000'], ['comment.required' => 'დაწერე კომენტარი — მასწავლებელმა უნდა იცოდეს, რა შეასწოროს.']);
+
+        // დასახარისხებლიდან გადატანილი კითხვა → უარყოფისას ბრუნდება დასახარისხებელ კლასში
+        if ($back = $this->sortOrigin($question)) {
+            $td = $this->withHistory($question, 'rejected', trim($data['comment']));
+            $td['sort_rejected'] = array_merge((array) $td['sorted'], ['rejected_at' => now()->toDateTimeString(), 'rejected_by' => auth()->user()->name, 'comment' => trim($data['comment'])]);
+            unset($td['sorted']);
+            $question->forceFill([
+                'topic_id'       => $back['topic_id'],
+                'difficulty'     => $back['difficulty'],
+                'review_status'  => $back['status'],
+                'review_comment' => trim($data['comment']),
+                'teacher_data'   => $td,
+                'reviewed_by'    => auth()->id(),
+                'reviewed_at'    => now(),
+                'is_active'      => $back['active'],
+            ])->save();
+            return back()->with('success', 'კითხვა უარყოფილია და დაბრუნდა დასახარისხებელ კლასში — ' . $back['label'] . '.');
+        }
         $question->fill([
             'review_status'  => QuestionTemplate::REVIEW_REJECTED,
             'review_comment' => trim($data['comment']),
@@ -92,6 +110,33 @@ class QuestionReviewController extends Controller
         $question->is_active = true;
         $question->save();
         return back()->with('success', '„' . ($question->title ?: 'კითხვა') . '“ ისევ ჩაირთო ბავშვებთან.');
+    }
+
+    /**
+     * მასწავლებლის დახარისხებით გადატანილი კითხვის საწყისი ადგილი (დასახარისხებელი კლასის თემა).
+     * ძველ ჩანაწერებს from_topic_id არ აქვს — მაშინ „from“ ტექსტით (კლასი · თემა) ან პირველი დასახარისხებელი თემა.
+     */
+    private function sortOrigin(QuestionTemplate $q): ?array
+    {
+        $s = (array) (($q->teacher_data ?? [])['sorted'] ?? []);
+        if (! $s || $q->topic?->grade?->is_sorting) return null;
+
+        $topic = ! empty($s['from_topic_id']) ? \App\Models\Topic::with('grade')->find($s['from_topic_id']) : null;
+        if (! $topic?->grade?->is_sorting) {
+            $topics = \App\Models\Topic::with('grade')->whereHas('grade', fn ($g) => $g->where('is_sorting', true))->orderBy('id')->get();
+            $topic = $topics->first(fn ($t) => trim($t->grade->name . ' · ' . $t->name) === trim((string) ($s['from'] ?? '')))
+                ?? $topics->first(fn ($t) => $t->grade->name === trim(explode('·', (string) ($s['from'] ?? ''))[0]))
+                ?? $topics->first();
+        }
+        if (! $topic) return null;
+
+        return [
+            'topic_id'   => $topic->id,
+            'difficulty' => (int) ($s['from_difficulty'] ?? $q->difficulty ?? 1),
+            'status'     => array_key_exists('from_status', $s) ? $s['from_status'] : QuestionTemplate::REVIEW_APPROVED,
+            'active'     => (bool) ($s['from_active'] ?? false),
+            'label'      => trim($topic->grade->name . ' · ' . $topic->name),
+        ];
     }
 
     /** teacher_data.history-ში ადმინის გადაწყვეტილების ჩამატება */

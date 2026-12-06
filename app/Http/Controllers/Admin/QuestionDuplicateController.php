@@ -25,7 +25,7 @@ class QuestionDuplicateController extends Controller
             'grade_id'  => 'nullable|integer|exists:grades,id',
             'inactive'  => 'nullable|boolean',
         ]);
-        $threshold = (int) ($f['threshold'] ?? 85);
+        $threshold = (int) ($f['threshold'] ?? 70);
         $scope     = $f['scope'] ?? 'grade';
         $withOff   = (bool) ($f['inactive'] ?? true);
 

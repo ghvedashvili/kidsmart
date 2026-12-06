@@ -67,7 +67,10 @@ class TeacherSortController extends Controller
         $note = trim((string) ($data['note'] ?? ''));
 
         $td = (array) ($question->teacher_data ?? []);
-        $td['sorted'] = ['by' => auth()->id(), 'name' => auth()->user()->name, 'at' => now()->toDateTimeString(), 'from' => $from, 'to' => $to];
+        $td['sorted'] = ['by' => auth()->id(), 'name' => auth()->user()->name, 'at' => now()->toDateTimeString(), 'from' => $from, 'to' => $to,
+            // ადმინმა თუ უარყო — კითხვა აქ ბრუნდება (QuestionReviewController::reject)
+            'from_topic_id' => $question->topic_id, 'from_difficulty' => $question->difficulty,
+            'from_status' => $question->review_status, 'from_active' => (bool) $question->is_active];
         if ($note !== '') $td['teacher_comment'] = $note;
         $td['history'] = $this->pushHistory($td, 'sorted', "{$from} → {$to}" . ($note !== '' ? "\n" . $note : ''));
 

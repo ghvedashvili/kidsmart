@@ -291,6 +291,8 @@ Route::middleware(['auth', 'admin', 'role.permission'])->group(function () {
     Route::post('/admin/users/{user}/relations',  [UserController::class, 'manageRelation'])->name('admin.users.relations');
     Route::delete('/admin/users/{user}',          [UserController::class, 'destroy'])->name('admin.users.destroy');
     // სარეზერვო ასლები (მხოლოდ ადმინი)
+    Route::get('/admin/placements',               [\App\Http\Controllers\Admin\PlacementAdminController::class, 'index'])->name('admin.placements.index');
+    Route::get('/admin/placements/{placement}',   [\App\Http\Controllers\Admin\PlacementAdminController::class, 'show'])->name('admin.placements.show');
     Route::get('/admin/backups',                  [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('admin.backups.index');
     Route::post('/admin/backups',                 [\App\Http\Controllers\Admin\BackupController::class, 'store'])->name('admin.backups.store');
     Route::get('/admin/backups/{file}',           [\App\Http\Controllers\Admin\BackupController::class, 'download'])->name('admin.backups.download')->where('file', '[A-Za-z0-9_.-]+');
