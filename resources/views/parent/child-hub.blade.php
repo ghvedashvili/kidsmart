@@ -145,7 +145,7 @@
         <div><b>{{ $totalTestsCount }}</b><span>ტესტი სულ</span></div>
         <div><b>{{ $__avgAll !== null ? $__avgAll . '%' : '—' }}</b><span>საშუალო შედეგი</span></div>
         <div><b>{{ min($__todayDone, 1) }}/1</b><span>დღეს</span></div>
-        <div><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b><span>დონე{{ $__s?->rank() ? ' · ⭐ ' . $__s->rank()['number'] : '' }}</span></div>
+        <div><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b><span>დონე{{ $__s?->rank() ? ' · ' . $__s->rank()['label'] : '' }}</span></div>
         <div><b>{{ $__streak }}</b><span>დღე ზედიზედ</span></div>
     </div>
 

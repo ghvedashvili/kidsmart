@@ -837,7 +837,7 @@
             </div>
             <div class="ks-pd-kpi">
                 <span>დონე</span><b>{{ $__s ? $__s->difficulty . '/' . $__max : '—' }}</b>
-                <small>{{ $__s?->grade?->name ?? '' }}{{ $__s?->rank() ? ' · ⭐ ' . $__s->rank()['number'] : '' }}</small>
+                <small>{{ $__s?->grade?->name ?? '' }}{{ $__s?->rank() ? ' · ' . $__s->rank()['label'] : '' }}</small>
             </div>
             <div class="ks-pd-kpi">
                 <span>ზედიზედ დღეები</span><b>{{ $__streak }}</b>

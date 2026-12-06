@@ -67,7 +67,24 @@
     /* ── Feedback bar ── */
     .feedback { margin:12px 16px 0; padding:14px 18px; border-radius:18px; font-weight:800; font-size:1.05rem; display:none; }
     .feedback.correct { background:#E8F7EE; color:#14532D; }
-    .feedback.wrong   { background:#FDECEA; color:#B42318; }
+    .feedback.wrong   { background:#FFF5EE; color:#8A3407; border:2px dashed #FFC49A; }
+    /* რეაქცია პასუხზე: მელია, შექება, მონეტა, ზედიზედ */
+    .fb-in { display:flex; align-items:center; gap:14px; }
+    .fb-fox { flex:0 0 auto; width:62px; height:62px; }
+    .feedback.correct .fb-fox { animation: fbJump .6s ease; }
+    .feedback.wrong .fb-fox { animation: fbTilt .6s ease; }
+    .fb-t { display:flex; flex-direction:column; gap:3px; min-width:0; }
+    .fb-t b { font-size:1.35rem; font-weight:900; }
+    .fb-t span { font-size:.95rem; font-weight:700; opacity:.9; }
+    .fb-chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+    .fb-chips i { font-style:normal; background:#fff; border-radius:99px; padding:3px 10px; font-size:.85rem; font-weight:900; }
+    @keyframes fbJump { 0%,100% { transform:translateY(0); } 40% { transform:translateY(-18px) rotate(-8deg); } }
+    @keyframes fbTilt { 0%,100% { transform:rotate(0); } 30% { transform:rotate(-10deg); } 60% { transform:rotate(8deg); } }
+    .confetti { position:fixed; z-index:2000; top:-14px; width:9px; height:15px; border-radius:2px; pointer-events:none; animation: cfFall 1.6s cubic-bezier(.3,.6,.6,1) forwards; }
+    @keyframes cfFall { to { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity:.9; } }
+    .opt-btn { box-shadow: 0 4px 0 #E6E1DA; }
+    .opt-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #E6E1DA; }
+    @media (prefers-reduced-motion: reduce) { .confetti { display:none; } .fb-fox { animation:none !important; } }
 
     /* ── Next button ── */
     .next-btn {
@@ -499,16 +516,42 @@ function postAnswer(body) {
 }
 
 // ── Show feedback ─────────────────────────────────────────────────────────
+let ksStreak = 0;
+const KS_FOX = '<svg class="fb-fox" viewBox="0 0 120 120" aria-hidden="true"><path d="M22 18 L48 40 L26 56 Z" fill="#F26B1D"/><path d="M98 18 L72 40 L94 56 Z" fill="#F26B1D"/><path d="M28 26 L42 40 L30 48 Z" fill="#FFD9BF"/><path d="M92 26 L78 40 L90 48 Z" fill="#FFD9BF"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#F26B1D"/><path d="M20 70 Q40 66 60 86 Q80 66 100 70 Q96 100 60 104 Q24 100 20 70 Z" fill="#FFFFFF"/><circle cx="45" cy="62" r="6" fill="#1D1A17"/><circle cx="75" cy="62" r="6" fill="#1D1A17"/><circle cx="47" cy="60" r="2" fill="#FFFFFF"/><circle cx="77" cy="60" r="2" fill="#FFFFFF"/><ellipse cx="60" cy="82" rx="6" ry="4.5" fill="#1D1A17"/><path d="M52 92 Q60 98 68 92" stroke="#1D1A17" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+const KS_PRAISE = ['ბრწყინვალე! 🎉', 'ზუსტად! ⭐', 'ყოჩაღ! 👏', 'შესანიშნავია! 🚀', 'მაგარია! 💪', 'სწორია! 🎯'];
+const KS_SOFT = ['თითქმის! 😊', 'ახლოს იყავი! 🙂', 'არაუშავს! 💛'];
+function ksEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function ksConfetti() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cols = ['#FF7A45', '#4D9FFF', '#FFC23D', '#34B97F', '#8B6CF6', '#FF6FAA'];
+    for (let i = 0; i < 28; i++) {
+        const c = document.createElement('i');
+        c.className = 'confetti';
+        c.style.left = (Math.random() * 100) + 'vw';
+        c.style.background = cols[i % cols.length];
+        c.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+        c.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+        c.style.animationDelay = (Math.random() * .25) + 's';
+        document.body.appendChild(c);
+        setTimeout(() => c.remove(), 2000);
+    }
+}
 function showFeedback(data) {
     const fb = document.getElementById('feedback');
     fb.style.display = 'block';
 
     if (data.correct) {
-        fb.className  = 'feedback correct';
-        fb.textContent = '🎉 სწორია!' + (data.coins > 0 ? ' +' + data.coins + ' 🪙' : '');
+        ksStreak++;
+        fb.className = 'feedback correct';
+        const chips = (data.coins > 0 ? '<i>🪙 +' + ksEsc(data.coins) + '</i>' : '') + (ksStreak >= 2 ? '<i>🔥 ' + ksStreak + ' ზედიზედ!</i>' : '');
+        fb.innerHTML = '<div class="fb-in">' + KS_FOX + '<div class="fb-t"><b>' + KS_PRAISE[Math.floor(Math.random() * KS_PRAISE.length)] + '</b>'
+            + (chips ? '<div class="fb-chips">' + chips + '</div>' : '') + '</div></div>';
+        ksConfetti();
     } else {
-        fb.className   = 'feedback wrong';
-        fb.textContent = '❌ არასწორია — სცადე თავიდან!';
+        ksStreak = 0;
+        fb.className = 'feedback wrong';
+        const right = data.correct_answer !== undefined && data.correct_answer !== null ? 'სწორი პასუხია: <b style="font-size:1rem">' + ksEsc(data.correct_answer) + '</b>. ' : '';
+        fb.innerHTML = '<div class="fb-in">' + KS_FOX + '<div class="fb-t"><b>' + KS_SOFT[Math.floor(Math.random() * KS_SOFT.length)] + '</b><span>' + right + 'შემდეგზე აუცილებლად გამოგივა!</span></div></div>';
     }
 
     document.getElementById('nextBtn').style.display = 'block';

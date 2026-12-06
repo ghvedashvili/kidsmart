@@ -17,7 +17,7 @@
                 <div style="display:flex;flex-wrap:wrap;gap:6px;" aria-label="წოდებები">
                     @for($__l = 1; $__l <= max(1, (int) $grade->max_level); $__l++)
                     @php $__rk = $grade->rank($__l); @endphp
-                    <span title="დონე {{ $__l }}" style="display:inline-flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800;">⭐ {{ $__rk['number'] }}@if($__rk['name'])<span style="font-weight:700;color:var(--ks-ink-2);">{{ $__rk['name'] }}</span>@endif</span>
+                    <span title="დონე {{ $__l }}" style="display:inline-flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800;"><span style="font-size:15px;">{{ $__rk['icon'] }}</span>@if($__rk['name']){{ $__rk['name'] }}@else<span style="color:#A12626;" title="სახელი არ აქვს — ბავშვს რიცხვი უჩანს">{{ $__rk['number'] }} · სახელი არ აქვს</span>@endif</span>
                     @endfor
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -68,7 +68,7 @@
         @error('number')<span class="ks-chip ks-chip-red">{{ $message }}</span>@enderror
         @error('max_level')<span class="ks-chip ks-chip-red">{{ $message }}</span>@enderror
         <span class="ks-muted" style="font-size:12px;line-height:1.5;">მაქს. დონე განსაზღვრავს, რამდენ სირთულემდე ავა ბავშვი ამ კლასში და რამდენი დონე გამოჩნდება კითხვის კონსტრუქტორში.</span>
-        <span class="ks-muted" style="font-size:12px;line-height:1.5;">⭐ ბავშვი კლასს და დონეს არ ხედავს — ხედავს წოდებას: კლასი × 10 + დონე (მაგ. 2 კლასი, დონე 3 → 23). სახელი თუ დაარქვი, რიცხვთან ერთად გამოჩნდება.</span>
+        <span class="ks-muted" style="font-size:12px;line-height:1.5;">⭐ ბავშვი კლასს და დონეს არ ხედავს — ხედავს წოდებას: იკონს და სახელს (მაგ. 🦊 მკვლევარი). თითო დონეს დაარქვი სახელი და აირჩიე იკონი (emoji); სანამ სახელი არ აქვს, ბავშვს რიცხვი უჩანს (კლასი × 10 + დონე, მაგ. 23).</span>
     </form>
 </div>
 
@@ -84,22 +84,33 @@ document.querySelectorAll('[data-rank-names]').forEach(function (box) {
     var form = box.closest('form'), max = form.querySelector('[data-rank-max]'), num = form.querySelector('input[name="number"]');
     var names = {};
     try { names = JSON.parse(box.dataset.names || '{}') || {}; } catch (e) {}
+    // ძველი ფორმატი („სახელი“) → {name}
+    Object.keys(names).forEach(function (k) { if (typeof names[k] === 'string') names[k] = { name: names[k] }; });
     function draw() {
-        box.querySelectorAll('.rk-row').forEach(function (r) { var i = r.querySelector('input'); names[i.dataset.l] = i.value; r.remove(); });
+        box.querySelectorAll('.rk-row').forEach(function (r) {
+            var l = r.dataset.l;
+            names[l] = { name: r.querySelector('.rk-n').value, icon: r.querySelector('.rk-i').value };
+            r.remove();
+        });
         var n = Math.max(1, Math.min(5, parseInt(max.value, 10) || 1)), g = parseInt(num.value, 10) || 0;
         for (var l = 1; l <= n; l++) {
             var row = document.createElement('div');
-            row.className = 'rk-row';
+            row.className = 'rk-row'; row.dataset.l = l;
             row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:6px;';
             var b = document.createElement('b');
-            b.style.cssText = 'min-width:44px;font-size:13px;';
-            b.textContent = '⭐ ' + (g ? g * 10 + l : '·' + l);
+            b.style.cssText = 'min-width:52px;font-size:12px;color:#6B625A;';
+            b.textContent = 'დონე ' + l;
+            var ic = document.createElement('input');
+            ic.type = 'text'; ic.className = 'ks-input rk-i'; ic.maxLength = 16;
+            ic.name = 'level_icons[' + l + ']'; ic.placeholder = '⭐'; ic.title = 'იკონი (emoji)';
+            ic.style.cssText = 'width:58px;flex:0 0 58px;text-align:center;font-size:20px;padding:0 4px;';
+            ic.value = (names[l] && names[l].icon) || '';
             var inp = document.createElement('input');
-            inp.type = 'text'; inp.className = 'ks-input'; inp.maxLength = 40;
-            inp.name = 'level_names[' + l + ']'; inp.dataset.l = l;
-            inp.placeholder = 'დონე ' + l + ' — სახელი (არ არის აუცილებელი)';
-            inp.value = names[l] || '';
-            row.appendChild(b); row.appendChild(inp); box.appendChild(row);
+            inp.type = 'text'; inp.className = 'ks-input rk-n'; inp.maxLength = 40;
+            inp.name = 'level_names[' + l + ']';
+            inp.placeholder = 'წოდების სახელი' + (g ? ' (ახლა: ' + (g * 10 + l) + ')' : '');
+            inp.value = (names[l] && names[l].name) || '';
+            row.appendChild(b); row.appendChild(ic); row.appendChild(inp); box.appendChild(row);
         }
     }
     max.addEventListener('input', draw);

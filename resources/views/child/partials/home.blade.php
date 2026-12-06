@@ -48,14 +48,20 @@
     $__olyShow  = $olympiadStatus['already_attempted_today'] || ($__olyDate && ($__olyDate->isToday() || $__olyDate->isFuture()));
 @endphp
 
+{{-- „უკან“ ღილაკით დაბრუნებისას მთავარი გვერდი ბრაუზერის ქეშიდან არ ჩანდეს (მაგ. დამდგენი ტესტის ძველი ღილაკი) — თავიდან ჩაიტვირთოს --}}
+<script>window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });</script>
 <div class="ks-home">
     {{-- მონაცემები: ზედიზედ დღეები · მონეტები (→ მარკეტი) · მედლები (→ მედლები) --}}
     @php $__rank = $setting?->rank(); @endphp
     <div class="kh-stats"@if($__rank) style="grid-template-columns:repeat(4,minmax(0,1fr));"@endif>
         @if($__rank)
         <div class="kh-stat" title="შენი წოდება">
-            <span style="font-size:24px;line-height:26px;" aria-hidden="true">⭐</span>
-            <b>{{ $__rank['number'] }}</b><span style="text-align:center;line-height:1.25;overflow-wrap:anywhere;padding:0 2px;">{{ $__rank['name'] ?? 'წოდება' }}</span>
+            <span style="font-size:24px;line-height:26px;" aria-hidden="true">{{ $__rank['icon'] }}</span>
+            @if($__rank['name'])
+            <b style="font-size:15px !important;line-height:1.25;text-align:center;overflow-wrap:anywhere;padding:0 2px;">{{ $__rank['name'] }}</b><span>წოდება</span>
+            @else
+            <b>{{ $__rank['number'] }}</b><span>წოდება</span>
+            @endif
         </div>
         @endif
         <div class="kh-stat">

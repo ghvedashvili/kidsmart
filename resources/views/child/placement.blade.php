@@ -21,7 +21,18 @@
     .pl-ln.done { background: var(--o); }
     .pl-count { text-align: center; font-size: 13px; font-weight: 800; color: var(--mut); margin-top: -8px; }
 
-    .pl-card { background: #fff; border-radius: 26px; padding: 24px 20px 22px; box-shadow: 0 2px 0 var(--line), 0 12px 30px rgba(226, 89, 15, .06); transition: opacity .2s, transform .2s; }
+    .pl-card { position: relative; background: #fff; border-radius: 26px; padding: 24px 20px 22px; box-shadow: 0 8px 0 #F3E3D3, 0 18px 30px rgba(226, 89, 15, .06); transition: opacity .2s, transform .2s; }
+    #plQ::before { content: ''; position: absolute; top: -11px; left: var(--tail, 40px); width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); border-radius: 4px; transition: left .5s cubic-bezier(.4, 0, .2, 1); }
+    .pl-opt { background: #FFF8F1; border-color: #F3E3D3; box-shadow: 0 4px 0 #F0DCC8; }
+    .pl-opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #F0DCC8; }
+    @media (min-width: 900px) {
+        .pl { max-width: 860px; }
+        #plPath { margin: 0 !important; }
+        .pl-q { font-size: 1.4rem; }
+        .pl-opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+        .pl-opt { min-height: 86px; font-size: 1.55rem; border-radius: 22px; }
+        .pl-card { padding: 32px 32px 28px; }
+    }
     .pl-card.out { opacity: 0; transform: translateX(-16px); }
     .pl-q { font-size: clamp(1.05rem, 3.4vw, 1.25rem); font-weight: 700; line-height: 1.6; white-space: pre-line; margin: 0 0 16px; }
     .pl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -62,8 +73,10 @@
         <p>{{ $total }} კითხვა — ზოგი იოლი იქნება, ზოგი რთული. ეს ჩვეულებრივი ამოცანებია, ნიშანი არ იწერება.</p>
     </div>
 
-    <div class="pl-dots" id="plDots" aria-hidden="true"></div>
-    <div class="pl-count" id="plCount" aria-live="polite"></div>
+    @include('child.partials.fox-path')
+    <div class="fp" id="plPath" style="margin:0 -16px;"></div>
+    <div class="pl-dots" id="plDots" aria-hidden="true" hidden></div>
+    <div class="pl-count" id="plCount" aria-live="polite" hidden></div>
 
     <div class="pl-card pl-intro" id="plIntro">
         <ul>
@@ -85,7 +98,7 @@
     <div class="pl-err" id="plErr" hidden></div>
 
     <div class="pl-card pl-done" id="plDone" hidden>
-        <div class="pl-star"><b id="plRank">—</b><small>წოდება</small></div>
+        <div class="pl-star"><b id="plRank">⭐</b><small id="plRankSub">წოდება</small></div>
         <h2>ყოჩაღ, {{ auth()->user()->name }}! 🎉</h2>
         <p id="plRankName" hidden></p>
         <p>ეს შენი წოდებაა. ახლა შეგიძლია დღის მისია შეასრულო — რაც მეტს ივარჯიშებ, მით უფრო მაღლა ახვალ!</p>
@@ -99,10 +112,21 @@
 <script>
 (function () {
     var Q_URL = @json(route('placement.question')), A_URL = @json(route('placement.answer')), CSRF = @json(csrf_token());
-    var TOTAL = @json($total), answered = @json($answered), busy = false, cur = null;
+    var TOTAL = @json($total), answered = @json($answered), busy = false, cur = null, DASH = @json(route('dashboard'));
+    // უკან დაბრუნებისას (ბრაუზერის ქეშიდან) — სერვერმა გადაწყვიტოს: დაწერილია → მთავარი გვერდი
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.replace(location.href); });
     var $ = function (id) { return document.getElementById(id); };
 
+    var path = KsFoxPath($('plPath'), {
+        onMove: function (x) {
+            var c = $('plQ'), pr = $('plPath').getBoundingClientRect(), cr = c.getBoundingClientRect();
+            if (cr.width) c.style.setProperty('--tail', Math.max(30, Math.min(cr.width - 30, pr.left + x - cr.left)) + 'px');
+        }
+    }), cheered = false;
     function dots(nowIdx) {
+        var st = []; for (var k = 0; k < TOTAL; k++) st.push(k < answered);
+        path.update(st, Math.min(nowIdx, TOTAL - 1), answered >= TOTAL ? 'მზადაა! 🎉' : 'კითხვა ' + Math.min(answered + 1, TOTAL) + ' / ' + TOTAL);
+        if (answered === TOTAL / 2 && !cheered) { cheered = true; path.cheer('ნახევარი გავიარეთ! 💪'); }
         var box = $('plDots'); box.innerHTML = '';
         for (var i = 0; i < TOTAL; i++) {
             if (i) { var ln = document.createElement('span'); ln.className = 'pl-ln' + (i <= answered ? ' done' : ''); box.appendChild(ln); }
@@ -119,6 +143,7 @@
         fetch(Q_URL, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (res) {
+                if (res.j && res.j.redirect) { location.replace(res.j.redirect); return; }
                 if (!res.ok) throw new Error(res.j.error || 'შეცდომა');
                 cur = res.j; answered = cur.index - 1; show();
             })
@@ -142,6 +167,7 @@
             $('plInput').value = ''; setTimeout(function () { $('plInput').focus(); }, 50);
         }
         var c = $('plQ'); c.hidden = false; c.classList.remove('out');
+        dots(answered);   // ბუშტის „კუდი“ მელიასკენ (ბარათი ახლა ჩანს)
     }
 
     function send(ans) {
@@ -166,10 +192,12 @@
     }
 
     function finish(rank) {
+        // ისტორიაში ეს გვერდი მთავარით ჩანაცვლდება — „უკან“ აღარ დააბრუნებს დამდგენ ტესტზე
+        try { history.replaceState(null, '', DASH); } catch (e) {}
         dots(TOTAL);
         $('plQ').hidden = true;
-        $('plRank').textContent = rank ? rank.number : '⭐';
-        if (rank && rank.name) { $('plRankName').textContent = '⭐ ' + rank.name; $('plRankName').hidden = false; }
+        $('plRank').textContent = rank ? rank.icon : '⭐';
+        if (rank) { $('plRankName').textContent = rank.name || ('წოდება ' + rank.number); $('plRankName').hidden = false; $('plRankName').style.cssText = 'font-size:20px;font-weight:900;color:#2B2622;'; }
         $('plDone').hidden = false;
     }
 

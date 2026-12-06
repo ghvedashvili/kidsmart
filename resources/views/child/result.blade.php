@@ -174,9 +174,9 @@ a.rs-tile:hover { color: #2B2622; filter: brightness(.98); }
         </div>
         @endif
         @if($__lvl === 'grade_up')
-        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🎓 გილოცავ!@if($__rank) ახალი წოდება — <b>⭐ {{ $__rank['label'] }}</b>!@endif ახლა უფრო საინტერესო კითხვები გელოდება!</div>
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🎓 გილოცავ!@if($__rank) ახალი წოდება — <b>{{ $__rank['label'] }}</b>!@endif ახლა უფრო საინტერესო კითხვები გელოდება!</div>
         @elseif($__lvl === 'up')
-        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 შესანიშნავია!@if($__rank) ახალი წოდება — <b>⭐ {{ $__rank['label'] }}</b>!@endif ახლა ცოტა უფრო რთული კითხვები გელოდება</div>
+        <div class="rs-level" style="background:#DFF5E3;color:#14612F;">🚀 შესანიშნავია!@if($__rank) ახალი წოდება — <b>{{ $__rank['label'] }}</b>!@endif ახლა ცოტა უფრო რთული კითხვები გელოდება</div>
         @elseif($__lvl === 'down')
         <div class="rs-level" style="background:#FFF1C2;color:#6B4A00;">💪 კითხვები ცოტა გამარტივდება — ივარჯიშე და დაბრუნდები!</div>
         @endif

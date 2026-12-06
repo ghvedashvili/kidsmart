@@ -23,6 +23,8 @@ class GradeController extends Controller
             'max_level' => 'required|integer|min:1|max:5',
             'level_names'   => 'nullable|array',
             'level_names.*' => 'nullable|string|max:40',
+            'level_icons'   => 'nullable|array',
+            'level_icons.*' => 'nullable|string|max:16',
         ]);
         Grade::create($this->withNames($data));
         return back()->with('success', 'კლასი დაემატა');
@@ -36,6 +38,8 @@ class GradeController extends Controller
             'max_level' => 'required|integer|min:1|max:5',
             'level_names'   => 'nullable|array',
             'level_names.*' => 'nullable|string|max:40',
+            'level_icons'   => 'nullable|array',
+            'level_icons.*' => 'nullable|string|max:16',
         ]);
         $grade->update($this->withNames($data));
         return back()->with('success', 'კლასი განახლდა');
@@ -45,12 +49,13 @@ class GradeController extends Controller
     private function withNames(array $data): array
     {
         $names = [];
-        foreach ((array) ($data['level_names'] ?? []) as $lvl => $name) {
-            $lvl = (int) $lvl;
-            $name = trim((string) $name);
-            if ($lvl >= 1 && $lvl <= (int) $data['max_level'] && $name !== '') $names[(string) $lvl] = $name;
+        $icons = (array) ($data['level_icons'] ?? []);
+        for ($lvl = 1; $lvl <= (int) $data['max_level']; $lvl++) {
+            $name = trim((string) ($data['level_names'][$lvl] ?? ''));
+            $icon = trim((string) ($icons[$lvl] ?? ''));
+            if ($name !== '' || $icon !== '') $names[(string) $lvl] = array_filter(['name' => $name, 'icon' => $icon], fn ($v) => $v !== '');
         }
-        unset($data['level_names']);
+        unset($data['level_names'], $data['level_icons']);
         if (Schema::hasColumn('grades', 'level_names')) $data['level_names'] = $names ?: null;
         return $data;
     }

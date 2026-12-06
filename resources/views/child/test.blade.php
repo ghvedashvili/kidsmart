@@ -147,6 +147,33 @@ body.ks-child .hdr { border: 1px solid #ECE9E4; border-radius: 20px; margin: 0 a
 .tnav .tnext.skip { background: #fff; color: var(--t-orange-s); border-color: #FFC49A; }
 .tnote { max-width: 720px; margin: 12px auto 0; padding: 0 16px; text-align: center; font-size: 14px; font-weight: 800; color: #8A3407; box-sizing: border-box; }
 @media (max-width: 420px) { .tnav button { padding: 0 14px; font-size: 14px; } }
+
+/* ── მელიას ბილიკი + კითხვა მელიას „ბუშტში“ ── */
+body, html { background: #FFF6EC !important; }
+.hdr { display: none !important; }
+.fp-shell { max-width: 980px; margin: 0 auto; }
+.wrap { padding-top: 22px; }
+.q-card { border: 0 !important; box-shadow: 0 8px 0 #F3E3D3, 0 18px 30px rgba(226, 89, 15, .06); border-radius: 28px; }
+.q-card::before { content: ''; position: absolute; top: -11px; left: var(--tail, 40px); width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); border-radius: 4px; transition: left .5s cubic-bezier(.4, 0, .2, 1); }
+.q-card.answered { box-shadow: 0 8px 0 #CDEBD6, 0 18px 30px rgba(30, 138, 76, .08); }
+.q-badge { display: none; }
+.check-mark { top: 14px; right: 14px; }
+.opt-btn { background: #FFF8F1; border-color: #F3E3D3; box-shadow: 0 4px 0 #F0DCC8; }
+.opt-lbl:hover .opt-btn { box-shadow: 0 6px 0 #F0DCC8; }
+.opt-lbl input:checked + .opt-btn { box-shadow: 0 4px 0 #8A3407; }
+.opt-lbl:active .opt-btn { transform: translateY(3px); box-shadow: 0 1px 0 #F0DCC8; }
+.tnav button { box-shadow: 0 3px 0 #EAD9C8; }
+/* დესკტოპი: ფართო სცენა, დიდი ტექსტი, პასუხები ერთ რიგში */
+@media (min-width: 900px) {
+    .fp-shell { padding: 12px 16px 0; }
+    .wrap { max-width: 860px; padding-top: 26px; }
+    .q-card { padding: 34px 34px 28px; }
+    .q-text { font-size: 1.4rem; }
+    .opts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+    .opt-btn { min-height: 86px; font-size: 1.55rem; border-radius: 22px; }
+    .tnav { max-width: 860px; }
+    .num-ans-inp { width: 220px; height: 72px; font-size: 1.7rem; }
+}
 .submit-wrap {
     position: sticky; bottom: 16px; z-index: 60;
     max-width: 720px; margin: 0 auto; padding: 0 16px 16px;
@@ -206,6 +233,9 @@ body.ks-child .submit-wrap { bottom: 16px; }
         <div class="tcount" id="tCount" aria-live="polite"></div>
     </div>
 </div>
+
+@include('child.partials.fox-path')
+<div class="fp-shell"><div class="fp" id="tPath"></div></div>
 
 <div class="wrap">
     @php $themeIcon = ($test->theme && $test->theme->name !== 'სტანდარტი') ? $test->theme->icon : null; @endphp
@@ -540,7 +570,16 @@ ksForm.addEventListener('submit', function (e) {
 
 // ── თითო კითხვა: ბურთულები (პასუხგაცემული — სავსე, გამოტოვებული/დარჩენილი — ცარიელი), უკან/გამოტოვება ──
 const tCards = Array.from(document.querySelectorAll('.q-card'));
-let tCur = 0;
+let tCur = 0, tCheered = {};
+// მელიას ბილიკი; ბუშტის „კუდი“ მელიასკენ იყურება
+const tPath = KsFoxPath(document.getElementById('tPath'), {
+    onPick: (i) => tGo(i),
+    onMove: (x) => {
+        const card = tCards[tCur]; if (!card) return;
+        const pr = document.getElementById('tPath').getBoundingClientRect(), cr = card.getBoundingClientRect();
+        card.style.setProperty('--tail', Math.max(30, Math.min(cr.width - 30, pr.left + x - cr.left)) + 'px');
+    },
+});
 const tDotSize = tCards.length > 16 ? 14 : (tCards.length > 12 ? 17 : 22);
 function tDone(i) { return ksCardDone(tCards[i]); }
 function tRefresh() {
@@ -577,6 +616,10 @@ function tRefresh() {
     if (left && tCur === tCards.length - 1 && curDone) { note.textContent = 'გამოტოვებული კითხვები ცარიელი ბურთულებითაა — დააჭირე და დაუბრუნდი 🙂'; note.hidden = false; }
     else note.hidden = true;
     document.getElementById('submitBtn').classList.toggle('vis', !left);
+    tPath.update(tCards.map((c, i) => tDone(i)), tCur, 'კითხვა ' + (tCur + 1) + ' / ' + tCards.length);
+    // მელიას შეძახილები: ნახევარზე და ბოლოს
+    if (done >= Math.ceil(tCards.length / 2) && left && !tCheered.half) { tCheered.half = 1; tPath.cheer('ნახევარი გავიარეთ! 💪'); }
+    if (!left && !tCheered.all) { tCheered.all = 1; tPath.cheer('ყველას უპასუხე! 🎉'); }
 }
 function tGo(i) {
     if (i < 0 || i >= tCards.length) return;

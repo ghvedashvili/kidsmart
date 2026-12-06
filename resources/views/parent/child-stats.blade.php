@@ -63,7 +63,7 @@
                     <span class="ks-cp-row-t">დონის დამდგენი ტესტი</span>
                     <span class="ks-cp-row-s">{{ $__p->completed_at->format('d.m.Y · H:i') }} · {{ $__p->resultGrade?->name }}, დონე {{ $__p->result_level }}</span>
                 </span>
-                @if($__rk)<span class="ks-cp-pct mid">⭐ {{ $__rk['number'] }}</span>@endif
+                @if($__rk)<span class="ks-cp-pct mid">{{ $__rk['label'] }}</span>@endif
                 <i class="bi bi-chevron-right ks-cp-row-end"></i>
             </a>
             @continue

@@ -21,14 +21,18 @@ class PlacementController extends Controller
         if (! PlacementService::needs($child)) return redirect()->route('dashboard');
 
         $cur = $this->svc->current($child);
-        return view('child.placement', ['answered' => (int) ($cur?->answered ?? 0), 'total' => PlacementService::TOTAL]);
+        // „უკან“ ღილაკით ძველი (ქეშირებული) გვერდი არ უნდა დაბრუნდეს — ყოველთვის სერვერი წყვეტს
+        return response()
+            ->view('child.placement', ['answered' => (int) ($cur?->answered ?? 0), 'total' => PlacementService::TOTAL])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function question(): JsonResponse
     {
         $child = auth()->user();
         abort_if($child->role !== 'child', 403);
-        if (! PlacementService::needs($child)) return response()->json(['error' => 'დონის დამდგენი ტესტი უკვე დაწერილია'], 409);
+        if (! PlacementService::needs($child)) return response()->json(['error' => 'დონის დამდგენი ტესტი უკვე დაწერილია', 'redirect' => route('dashboard')], 409);
 
         $pt = $this->svc->current($child) ?? $this->svc->start($child);
         $q = $pt ? $this->svc->question($pt, $child) : null;

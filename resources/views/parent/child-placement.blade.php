@@ -15,7 +15,7 @@
     </div>
 
     <div class="ks-cp-stats">
-        <div class="ks-cp-stat"><b>{{ $__rk ? '⭐ ' . $__rk['number'] : '—' }}</b><span>წოდება{{ $__rk && $__rk['name'] ? ' · ' . $__rk['name'] : '' }}</span></div>
+        <div class="ks-cp-stat"><b style="font-size:20px;">{{ $__rk ? $__rk['label'] : '—' }}</b><span>წოდება</span></div>
         <div class="ks-cp-stat"><b style="font-size:18px;">{{ $placement->resultGrade?->name ?? '—' }}</b><span>დონე {{ $placement->result_level }}</span></div>
         <div class="ks-cp-stat"><b>{{ $__ok }}/{{ count($__log) }}</b><span>სწორი</span></div>
     </div>
@@ -30,7 +30,7 @@
     <div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:{{ $__a['ok'] ? '#F1FAF3' : '#FFF5F4' }};border-radius:18px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <b style="font-size:13px;">{{ $__i + 1 }}.</b>
-            @if(!empty($__a['rank']))<span class="ks-cp-chip" style="font-size:11px;">წოდება {{ $__a['rank'] }}</span>@endif
+            @if(!empty($__a['rank']))<span class="ks-cp-chip" style="font-size:11px;">{{ \App\Models\Grade::rankByNumber((int) $__a['rank'])['label'] ?? $__a['rank'] }}</span>@endif
             <span style="margin-left:auto;font-weight:900;color:{{ $__a['ok'] ? '#1E8A4C' : '#C2372B' }};">{{ $__a['ok'] ? '✓ სწორი' : '✕ არასწორი' }}</span>
         </div>
         @if(!empty($__a['q']))<div style="font-weight:700;line-height:1.55;white-space:pre-line;">{{ $__a['q'] }}</div>@endif
