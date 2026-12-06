@@ -59,7 +59,21 @@ window.KsFit = function (box, getCard) {
         c.classList.remove('ks-fitting');
     }
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(run, 120); });
-    return run;
+    // პირველ ჩატვირთვაზე ზედა ნაწილი (შრიფტები, ზედა ზოლი, სურათები) შეიძლება მოგვიანებით გაიზარდოს —
+    // მაშინ ყუთი ეკრანს ქვემოთ გადიოდა და ქვედა ღილაკები („გამოტოვება“) აღარ ჩანდა. ხელახლა ვზომავთ.
+    var lastTop = null;
+    function recheck() {
+        var top = Math.round(box.getBoundingClientRect().top + window.scrollY);
+        var bottom = box.getBoundingClientRect().bottom;
+        if (top !== lastTop || bottom > window.innerHeight + 1) { lastTop = top; run(); }
+    }
+    window.addEventListener('load', recheck);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(recheck);
+    [150, 500, 1200].forEach(function (ms) { setTimeout(recheck, ms); });
+    if (window.ResizeObserver) {
+        var rt; new ResizeObserver(function () { clearTimeout(rt); rt = setTimeout(recheck, 80); }).observe(document.body);
+    }
+    return function () { run(); lastTop = Math.round(box.getBoundingClientRect().top + window.scrollY); };
 };
 window.KsFoxPath = function (el, opts) {
     opts = opts || {};
