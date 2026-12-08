@@ -51,24 +51,28 @@ class ChildSettingsController extends Controller
     {
         $this->authorizeChild($child);
 
-        $totalAnswered = PracticeAnswerLog::where('child_id', $child->id)->count();
-        $totalWrong    = PracticeAnswerLog::where('child_id', $child->id)->where('is_correct', false)->count();
-        $todayAnswered = PracticeAnswerLog::where('child_id', $child->id)->whereDate('created_at', today())->count();
-        $todayWrong    = PracticeAnswerLog::where('child_id', $child->id)->where('is_correct', false)->whereDate('created_at', today())->count();
+        // პერიოდის ფილტრი: სულ / დღეს / ამ კვირაში / ამ თვეში
+        $period = in_array(request('p'), ['today', 'week', 'month'], true) ? request('p') : 'all';
+        $from   = match ($period) {
+            'today' => today(),
+            'week'  => now()->startOfWeek(),
+            'month' => now()->startOfMonth(),
+            default => null,
+        };
+        $base = fn () => PracticeAnswerLog::where('child_id', $child->id)
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from));
 
-        $wrongAnswers = PracticeAnswerLog::where('child_id', $child->id)
-            ->where('is_correct', false)
-            ->with('topic')
-            ->latest()
-            ->paginate(20);
+        $totalAnswered = $base()->count();
+        $totalWrong    = $base()->where('is_correct', false)->count();
 
-        // თემების მიხედვით: სულ რამდენი კითხვა ივარჯიშა, რამდენი სწორი და პროცენტი
-        $byTopic = PracticeAnswerLog::where('child_id', $child->id)
+        // თემების ქარდები: რამდენი ივარჯიშა, რამდენი სწორი, %
+        $byTopic = $base()
             ->selectRaw('topic_id, COUNT(*) as n, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) as ok')
             ->groupBy('topic_id')
             ->with('topic:id,name')
             ->get()
             ->map(fn ($r) => (object) [
+                'key'  => $r->topic_id ? (string) $r->topic_id : 'other',
                 'name' => $r->topic?->name ?? '🔺 პირამიდა და სხვა',
                 'n'    => (int) $r->n,
                 'ok'   => (int) $r->ok,
@@ -76,8 +80,26 @@ class ChildSettingsController extends Controller
             ])
             ->sortByDesc('n')->values();
 
+        // გახსნილი ქარდი: 'errors' — ყველა შეცდომა, თემის id ან 'other' — ამ თემის ვარჯიშები
+        $show  = request('show');
+        $logs  = null;
+        $title = null;
+        if ($show === 'errors') {
+            $title = 'შეცდომები';
+            $logs  = $base()->where('is_correct', false);
+        } elseif ($show === 'other') {
+            $title = '🔺 პირამიდა და სხვა';
+            $logs  = $base()->whereNull('topic_id');
+        } elseif ($show !== null && ctype_digit((string) $show)) {
+            $title = \App\Models\Topic::whereKey((int) $show)->value('name') ?? 'თემა';
+            $logs  = $base()->where('topic_id', (int) $show);
+        }
+        if ($logs) {
+            $logs = $logs->with('topic:id,name')->latest()->paginate(20)->withQueryString();
+        }
+
         return view('parent.child-practice-stats', compact(
-            'child', 'totalAnswered', 'totalWrong', 'todayAnswered', 'todayWrong', 'wrongAnswers', 'byTopic'
+            'child', 'period', 'totalAnswered', 'totalWrong', 'byTopic', 'show', 'logs', 'title'
         ));
     }
 
