@@ -34,6 +34,13 @@ class TemplateImportService
     /** @var array<int, array{words:array, grams:array, sig:string, fx:string}>  ამავე JSON-ის უკვე შემოწმებული კითხვები */
     private array $batch = [];
 
+    /** დიდ JSON-ზე შემოწმება სერვერის დროის ლიმიტში (~20 წმ) რომ ჩაეტიოს: სატესტო გენერაციების რაოდენობა და ბოლო ვადა */
+    private int $runsPer = self::RUNS;
+    private float $deadline = 0.0;
+
+    /** თემატიკის გარეშე კითხვებისთვის — ერთი ცარიელი თემატიკა (ყოველ გენერაციაზე ახალი Theme ბაზას მიმართავდა) */
+    private ?Theme $blankTheme = null;
+
     // ─────────────────────────── JSON → items ───────────────────────────
 
     /** @return array{items: array, skipped: array, fatal: ?string} */
@@ -52,6 +59,9 @@ class TemplateImportService
         }
         $items = [];
         $this->batch = [];
+        // ბევრი კითხვა → თითოზე ნაკლები სატესტო გენერაცია (მინ. 40), და საერთო ვადა 12 წმ
+        $this->runsPer  = max(40, min(self::RUNS, intdiv(3000, max(1, count($list)))));
+        $this->deadline = microtime(true) + 12.0;
         foreach (array_values($list) as $i => $q) {
             $items[] = $this->check(is_array($q) ? $q : [], $i, $defaults);
         }
@@ -351,7 +361,10 @@ class TemplateImportService
         $stats = null;
         if (! $errors) {
             $ok = 0; $answers = []; $badOpts = 0; $firstErr = null;
-            for ($i = 0; $i < self::RUNS; $i++) {
+            $runs = 0;
+            for ($i = 0; $i < $this->runsPer; $i++) {
+                if ($i >= 25 && $this->deadline > 0 && microtime(true) > $this->deadline) break; // დრო გავიდა — რაც გვაქვს, საკმარისია
+                $runs++;
                 $res = $this->tryGenerate($attrs, $theme);
                 if (! $res['ok']) { $firstErr ??= $res['error']; continue; }
                 $ok++;
@@ -363,9 +376,9 @@ class TemplateImportService
                     if (count($opts) < 2 || count($opts) !== count(array_unique($opts)) || ! in_array((string) $g['correct_answer'], $opts, true)) $badOpts++;
                 }
             }
-            $stats = ['runs' => self::RUNS, 'ok' => $ok, 'distinct' => count($answers), 'bad_options' => $badOpts];
+            $stats = ['runs' => $runs, 'ok' => $ok, 'distinct' => count($answers), 'bad_options' => $badOpts];
             if ($ok === 0) $errors[] = 'კითხვა ვერცერთხელ ვერ გენერირდა' . ($firstErr ? " ({$firstErr})" : '') . ' — დიაპაზონები ან პირობები შეუთავსებელია.';
-            elseif ($ok < self::RUNS * 0.6) $warnings[] = "გენერაცია მხოლოდ {$ok}/" . self::RUNS . '-ჯერ გამოვიდა — პირობები მეტისმეტად მკაცრია ან დიაპაზონები ვიწრო.';
+            elseif ($ok < $runs * 0.6) $warnings[] = "გენერაცია მხოლოდ {$ok}/" . $runs . '-ჯერ გამოვიდა — პირობები მეტისმეტად მკაცრია ან დიაპაზონები ვიწრო.';
             if ($ok > 0 && count($answers) < 3 && $randomVars) $warnings[] = 'სწორი პასუხი მხოლოდ ' . count($answers) . ' განსხვავებული გამოდის — გააფართოვე დიაპაზონები.';
             if ($badOpts > 0) $warnings[] = "{$badOpts}-ჯერ ვარიანტები გამეორდა ან სწორი პასუხი ვერ მოხვდა ვარიანტებში.";
             foreach ($samples as $s) {
@@ -528,7 +541,7 @@ class TemplateImportService
     {
         try {
             $t = new QuestionTemplate($attrs);
-            $g = $t->generate($theme ?? new Theme());
+            $g = $t->generate($theme ?? ($this->blankTheme ??= (new Theme())->setRelation('variables', new \Illuminate\Database\Eloquent\Collection())));
             if (! isset($g['question_text'], $g['correct_answer'])) return ['ok' => false, 'error' => 'გენერატორმა არასრული შედეგი დააბრუნა'];
             if ((string) $g['correct_answer'] === '' || (string) $g['correct_answer'] === '0') return ['ok' => false, 'error' => 'პასუხი 0 ან ცარიელია'];
             return ['ok' => true, 'q' => $g];
