@@ -1,6 +1,7 @@
 @extends('layouts.app')
 {{-- მასწავლებლის კითხვის ფორმა — კომპაქტური: მარცხნივ ფორმა, მარჯვნივ „ასე ნახავს ბავშვი“ --}}
 @section('content')
+@include('partials.ks-math-js')
 @include('teacher.partials.styles')
 @php
     $__edit = $question->exists;
@@ -352,6 +353,7 @@
         kmin: function (k) { var a = [].slice.call(arguments, 1).sort(function (x, y) { return x - y; }); return a[k - 1] || 0; },
         median: function () { var a = [].slice.call(arguments).sort(function (x, y) { return x - y; }), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : Math.floor((a[n / 2 - 1] + a[n / 2]) / 2)) : 0; }
     };
+    Object.assign(MF, window.KS_MF || {});   // სიმრავლის ფუნქციები (cnt_gt, sum_even, kmin…) — partials/ks-math-js
     function fxEval(f, vals) {
         var bad = false;
         var e = String(f).replace(/[A-Za-z_][A-Za-z0-9_]*/g, function (w) {

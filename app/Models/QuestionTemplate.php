@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-// topsum / botsum / kmax / kmin / median — ფორმულებისთვის (იხ. MATH_FNS)
+// topsum / botsum / kmax / kmin / median / cnt_gt / sum_even … — ფორმულებისთვის (სია და აღწერა: app/Support/ks_math.php)
 require_once __DIR__ . '/../Support/ks_math.php';
 
 class QuestionTemplate extends Model
@@ -824,7 +824,7 @@ class QuestionTemplate extends Model
     // over after variable substitution is stripped before eval() ever sees
     // it, so a typo or a foreign identifier can never reach real PHP code
     // instead of just failing to resolve. Mirrored in form.blade.php's JS.
-    private const MATH_FNS = ['round', 'floor', 'ceil', 'abs', 'min', 'max', 'pow', 'sqrt', 'topsum', 'botsum', 'kmax', 'kmin', 'median'];
+    private const MATH_FNS = \KS_MATH_FNS;
 
     /**
      * შემთხვევითი ცვლადის მნიშვნელობა: ან min..max (step-ით), ან — თუ "values"

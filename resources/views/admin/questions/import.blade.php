@@ -1,6 +1,7 @@
 @extends('layouts.app')
 {{-- კითხვების JSON იმპორტი: AI-სთვის ინსტრუქცია → JSON → შემოწმება → შენახვა --}}
 @section('content')
+@include('partials.ks-math-js')
 <style>
     .qi-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .qi-step { display: flex; gap: 12px; align-items: flex-start; }
@@ -394,6 +395,7 @@
         kmin: function (k) { var a = [].slice.call(arguments, 1).sort(function (x, y) { return x - y; }); return a[k - 1] || 0; },
         median: function () { var a = [].slice.call(arguments).sort(function (x, y) { return x - y; }), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : Math.floor((a[n / 2 - 1] + a[n / 2]) / 2)) : 0; }
     };
+    Object.assign(MF, window.KS_MF || {});   // სიმრავლის ფუნქციები (cnt_gt, sum_even, kmin…) — partials/ks-math-js
     function fxEval(f, vals) {
         var bad = false;
         var e = f.replace(/[A-Za-z_][A-Za-z0-9_]*/g, function (w) {

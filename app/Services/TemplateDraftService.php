@@ -392,10 +392,10 @@ class TemplateDraftService
     {
         uksort($values, fn ($a, $b) => strlen($b) <=> strlen($a));
         $e = preg_replace_callback('/\b[A-Z][A-Z0-9_]*\b/', fn ($m) => array_key_exists($m[0], $values) ? (string) (int) $values[$m[0]] : '0', $f);
-        $allowed = ['round', 'floor', 'ceil', 'abs', 'min', 'max', 'pow', 'sqrt', 'topsum', 'botsum', 'kmax', 'kmin', 'median'];
+        require_once __DIR__ . '/../Support/ks_math.php';
+        $allowed = \KS_MATH_FNS;
         $e = preg_replace_callback('/[a-z_][a-z0-9_]*/i', fn ($m) => in_array($m[0], $allowed, true) ? $m[0] : '', $e);
         $e = preg_replace('/[^0-9a-z_+\-*\/(),\s]/i', '', $e);
-        require_once __DIR__ . '/../Support/ks_math.php';
         try { $v = eval('return (' . $e . ');'); } catch (\Throwable $t) { return null; }
         return is_numeric($v) && floor($v) == $v ? (int) $v : null;
     }

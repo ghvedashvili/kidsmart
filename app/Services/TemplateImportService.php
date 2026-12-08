@@ -16,11 +16,13 @@ use App\Models\Topic;
  *
  * ამ ეტაპზე მხარდაჭერილია მხოლოდ question_type = multiple_choice
  * (answer_type: numeric | numeric_input | text).
- */
+ */
+require_once __DIR__ . '/../Support/ks_math.php';
+
 class TemplateImportService
 {
     private const RUNS = 200;
-    private const MATH_FNS = ['round', 'floor', 'ceil', 'abs', 'min', 'max', 'pow', 'sqrt', 'topsum', 'botsum', 'kmax', 'kmin', 'median'];
+    private const MATH_FNS = \KS_MATH_FNS;
     private const ANSWER_TYPES = ['numeric', 'numeric_input', 'text'];
 
     /** @var array<string, array{theme:string, var:string, value:string}> stem => info */
@@ -656,7 +658,7 @@ class TemplateImportService
      საკუთარი სიტყვები (labels): {"operator": true, "options": ["+","-"], "labels": {"+": "გაზარდა", "-": "შეამცირა"}} — ტექსტში „ჯერ ის {{OP}} {{A}}-ით“ → „ჯერ ის გაზარდა 5-ით“ / „შეამცირა 5-ით“. ასე ერთი შაბლონი ყველა კომბინაციას ფარავს.
      original.values-ში — მოქმედების ნიშანი: {"A": 12, "B": 3, "OP": "+"}. თუ ამოცანაში მოქმედება მუდმივია (ყოველთვის „ით მეტი“), operator არ გამოიყენო — ჩაწერე ჩვეულებრივად.
    ცვლადის სახელი: დიდი ლათინური ასოები/ციფრები; ერთი სახელი მეორის დასაწყისი არ უნდა იყოს (N1 და N12 — არა; გამოიყენე A, B, C ან N1…N9).
-4. correct_formula — სწორი პასუხი ცვლადებით (+ - * / და round, floor, ceil, abs, min, max). „რამდენის ყიდვა შეუძლია“ ტიპის ნაშთიანი გაყოფისთვის: floor((A - B) / B). დალაგებისთვის: topsum(k, A, B, C…) — k ყველაზე დიდის ჯამი („3 ყველაზე ძვირი“), botsum(k, …) — k ყველაზე პატარის ჯამი, kmax(k, …) — k-ური უდიდესი, kmin(k, …) — k-ური უმცირესი, median(…) — შუა რიცხვი. პასუხი ყოველთვის დადებითი მთელი რიცხვი უნდა იყოს.
+4. correct_formula — სწორი პასუხი ცვლადებით (+ - * / და round, floor, ceil, abs, min, max). რიცხვების სიისთვის (ჩამოთვლილი რიცხვები) — მზა ფუნქციები: sum(...), cnt_gt/cnt_lt/cnt_ge/cnt_le/cnt_eq(X, ...) (რამდენია X-ზე მეტი…), sum_gt/sum_lt/sum_ge/sum_le(X, ...) (მათი ჯამი), cnt_in/sum_in(A, B, ...) (A-ზე მეტი და B-ზე ნაკლები), cnt_even/cnt_odd/cnt_1d/cnt_2d, sum_even/sum_odd/sum_1d/sum_2d, max_even/min_even/max_odd/min_odd/max_1d/min_1d/max_2d/min_2d (თუ არცერთია — 0), kmin(k, ...)/kmax(k, ...) (ზრდადობით/კლებადობით k-ური), pos_asc/pos_desc(X, ...) (X-ის ადგილი დალაგებისას), near(X, ...) (X-თან უახლოესი), topsum/botsum(k, ...), median(...). პირობებისთვის: distinct(...) (განსხვავებულების რაოდენობა — distinct(N1,N2,N3) == 3), near_cnt(X, ...) == 1, pair_cnt(S, ...) (რამდენ წყვილს აქვს ჯამი S), cnt_even(...) > 0 (რომ ლუწი ერთი მაინც იყოს). „რამდენის ყიდვა შეუძლია“ ტიპის ნაშთიანი გაყოფისთვის: floor((A - B) / B). დალაგებისთვის: topsum(k, A, B, C…) — k ყველაზე დიდის ჯამი („3 ყველაზე ძვირი“), botsum(k, …) — k ყველაზე პატარის ჯამი, kmax(k, …) — k-ური უდიდესი, kmin(k, …) — k-ური უმცირესი, median(…) — შუა რიცხვი. პასუხი ყოველთვის დადებითი მთელი რიცხვი უნდა იყოს.
 5. conditions — პირობები, რომ ამოცანას აზრი ჰქონდეს: {"left","op","right"}, op: > < >= <= == != %0 (იყოფა უნაშთოდ) !%0. მაგ. გამოკლებისას N1 > N2, ნახევრისთვის {"left":"N1","op":"%0","right":"2"}.
 6. დიაპაზონები შეუსაბამე კლასს (II კლასი — ძირითადად 100-მდე) და დონეს (1 — მარტივი, მაღალი დონე — დიდი რიცხვები/მეტი ნაბიჯი).
 7. answer_type: "numeric" (4 ვარიანტი), "numeric_input" (ბავშვი წერს პასუხს), "text" (ტექსტური პასუხი — მაშინ distractors: {"vars": ["..."], "count": 3}).

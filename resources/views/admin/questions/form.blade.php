@@ -1,5 +1,6 @@
 ﻿@extends('layouts.app')
 @section('content')
+@include('partials.ks-math-js')
 <style>
     .aw { max-width: 1240px; margin: 0; padding: 0 0 72px; font-family: 'Noto Sans Georgian', system-ui, sans-serif; color: #2B2622; }
 
@@ -2862,15 +2863,12 @@ function syncAll() {
 // evaluator in genPreviewNumeric()) will call -- mirrors PHP's MATH_FNS
 // constant exactly, so the admin's preview and the real backend generation
 // accept identical formula syntax.
-const MATH_FNS = ['round', 'floor', 'ceil', 'abs', 'min', 'max', 'pow', 'sqrt', 'topsum', 'botsum', 'kmax', 'kmin', 'median'];
-// Sort/aggregate helpers — mirror app/Support/ks_math.php exactly.
+const MATH_FNS_BASE = { round: Math.round, floor: Math.floor, ceil: Math.ceil, abs: Math.abs, min: Math.min, max: Math.max, pow: Math.pow, sqrt: Math.sqrt };
+// Sort/aggregate/სიმრავლის ფუნქციები (topsum, kmin, cnt_gt, sum_even…) — partials/ks-math-js (app/Support/ks_math.php-ის ასლი).
+const KS_FN = Object.assign({}, MATH_FNS_BASE, window.KS_MF || {});
+const MATH_FNS = Object.keys(KS_FN);
 const KS_SORT = (xs, desc) => xs.map(Number).sort((a, b) => desc ? b - a : a - b);
-const topsum = (k, ...xs) => KS_SORT(xs, true).slice(0, Math.max(0, Math.trunc(k))).reduce((a, b) => a + b, 0);
-const botsum = (k, ...xs) => KS_SORT(xs, false).slice(0, Math.max(0, Math.trunc(k))).reduce((a, b) => a + b, 0);
-const kmax   = (k, ...xs) => KS_SORT(xs, true)[Math.max(0, Math.trunc(k) - 1)] ?? 0;
-const kmin   = (k, ...xs) => KS_SORT(xs, false)[Math.max(0, Math.trunc(k) - 1)] ?? 0;
-const median = (...xs) => { if (!xs.length) return 0; const a = KS_SORT(xs, false), n = a.length;
-    return n % 2 ? a[(n - 1) / 2] : Math.floor((a[n / 2 - 1] + a[n / 2]) / 2); };
+const ksCall = (e) => Function(...MATH_FNS, 'return (' + e + ')')(...MATH_FNS.map(k => KS_FN[k]));
 
 // ── Condition evaluator (supports expressions like N2+N3, and the whitelisted
 // math functions above, e.g. round(N1/2))
@@ -2885,8 +2883,7 @@ function evalExpr(expr, numVars) {
     const round = Math.round, floor = Math.floor, ceil = Math.ceil, abs = Math.abs,
           min = Math.min, max = Math.max, pow = Math.pow, sqrt = Math.sqrt;
     try {
-        const r = Function('round','floor','ceil','abs','min','max','pow','sqrt','topsum','botsum','kmax','kmin','median',
-            'return (' + e + ')')(round, floor, ceil, abs, min, max, pow, sqrt, topsum, botsum, kmax, kmin, median);
+        const r = ksCall(e);
         return Number.isFinite(r) ? Math.floor(r) : 0;
     } catch(_) { return 0; }
 }
@@ -3776,8 +3773,7 @@ function genPreviewNumeric(tmpl) {
         try {
             const round = Math.round, floor = Math.floor, ceil = Math.ceil, abs = Math.abs,
                   min = Math.min, max = Math.max, pow = Math.pow, sqrt = Math.sqrt;
-            const raw = Function('round','floor','ceil','abs','min','max','pow','sqrt','topsum','botsum','kmax','kmin','median',
-                'return (' + f + ')')(round, floor, ceil, abs, min, max, pow, sqrt, topsum, botsum, kmax, kmin, median);
+            const raw = ksCall(f);
             if (Number.isFinite(raw) && raw > 0 && Math.floor(raw) === raw) {
                 correct = raw; substituted = f; return true;
             }
