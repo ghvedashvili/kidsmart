@@ -4,6 +4,8 @@
 window.KS_MF = (function () {
     var I = function (xs) { return [].map.call(xs, function (x) { return Math.trunc(Number(x)) || 0; }); };
     var srt = function (xs, desc) { return I(xs).sort(function (a, b) { return desc ? b - a : a - b; }); };
+    // ძველი ფუნქციები (topsum…median) PHP-ში რიცხვებს არ ამრგვალებს — აქაც ისე, რომ ათწილადებზე გადახედვა არ აირიოს
+    var srtN = function (xs, desc) { return [].map.call(xs, Number).sort(function (a, b) { return desc ? b - a : a - b; }); };
     var tot = function (a) { return a.reduce(function (s, x) { return s + x; }, 0); };
     var pick = function (xs, f) { return I(xs).filter(f); };
     var ext = function (a, mx) { return a.length ? (mx ? Math.max.apply(null, a) : Math.min.apply(null, a)) : 0; };
@@ -12,11 +14,11 @@ window.KS_MF = (function () {
     var rest = function (args, k) { return [].slice.call(args, k); };
     var pos = function (x, xs, desc) { var i = srt(xs, desc).indexOf(Math.trunc(Number(x))); return i < 0 ? 0 : i + 1; };
     return {
-        topsum: function (k) { return tot(srt(rest(arguments, 1), true).slice(0, Math.max(0, Math.trunc(k)))); },
-        botsum: function (k) { return tot(srt(rest(arguments, 1), false).slice(0, Math.max(0, Math.trunc(k)))); },
-        kmax: function (k) { var a = srt(rest(arguments, 1), true); var v = a[Math.max(0, Math.trunc(k) - 1)]; return v === undefined ? 0 : v; },
-        kmin: function (k) { var a = srt(rest(arguments, 1), false); var v = a[Math.max(0, Math.trunc(k) - 1)]; return v === undefined ? 0 : v; },
-        median: function () { var a = srt(arguments, false), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : Math.floor((a[n / 2 - 1] + a[n / 2]) / 2)) : 0; },
+        topsum: function (k) { return tot(srtN(rest(arguments, 1), true).slice(0, Math.max(0, Math.trunc(k)))); },
+        botsum: function (k) { return tot(srtN(rest(arguments, 1), false).slice(0, Math.max(0, Math.trunc(k)))); },
+        kmax: function (k) { var a = srtN(rest(arguments, 1), true); var v = a[Math.max(0, Math.trunc(k) - 1)]; return v === undefined ? 0 : v; },
+        kmin: function (k) { var a = srtN(rest(arguments, 1), false); var v = a[Math.max(0, Math.trunc(k) - 1)]; return v === undefined ? 0 : v; },
+        median: function () { var a = srtN(arguments, false), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : Math.floor((a[n / 2 - 1] + a[n / 2]) / 2)) : 0; },
         sum: function () { return tot(I(arguments)); },
         cnt_gt: function (x) { return pick(rest(arguments, 1), function (n) { return n > x; }).length; },
         cnt_lt: function (x) { return pick(rest(arguments, 1), function (n) { return n < x; }).length; },
