@@ -10,6 +10,15 @@
         ->where('grade_id', $__s->grade_id)
         ->selectRaw('topic_id, COUNT(*) as n, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) as ok')
         ->groupBy('topic_id')->get()->keyBy('topic_id');
+    // რამდენი კითხვაა თითო თემაში ზუსტად ამ ბავშვის კლასისა და დონისთვის (ის, რაც ვარჯიშში შეხვდება)
+    $__cnt = $__topics->isEmpty() ? collect() : \App\Models\QuestionTemplate::whereIn('topic_id', $__topics->pluck('id'))
+        ->where('grade_id', $__s->grade_id)
+        ->where('difficulty', $__s->difficulty)
+        ->where('is_olympiad', false)
+        ->where('is_active', true)
+        ->whereNotIn('question_type', ['scale', 'data_table'])
+        ->selectRaw('topic_id, COUNT(*) as c')
+        ->groupBy('topic_id')->pluck('c', 'topic_id');
     // ფერადი ბარათები (როგორც თამაშებზე): ფერი რიგით, სიმბოლო — თემის სახელიდან
     $__cols = ['#FF6B57', '#F5A50F', '#8B6CF6', '#24ABBF', '#34B97F', '#4D9FFF', '#FF6FAA', '#FF8A3D', '#139D97', '#7C5CE0'];
     $__symOf = function (string $n, int $i) {
@@ -59,6 +68,9 @@
     .lp-prog i { display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .3); overflow: hidden; }
     .lp-prog i span { display: block; height: 8px; border-radius: 4px; background: #fff; }
     .lp-prog em { font-style: normal; font-size: 12px; font-weight: 900; }
+    .lp-card.lp-off { filter: grayscale(.85); opacity: .45; cursor: default; box-shadow: none; }
+    .lp-card.lp-off:hover, .lp-card.lp-off:active { transform: none; }
+    .lp-card.lp-off:hover .lp-big { transform: none; }
     .lp-new { position: absolute; top: 12px; right: 12px; background: #FFE14D; color: #5A3E00; font-size: 11px; font-weight: 900; border-radius: 99px; padding: 3px 9px; transform: rotate(6deg); }
     @media (max-width: 520px) { .lp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .lp-card { min-height: 140px; padding: 13px 12px 12px; border-radius: 20px; } .lp-card b { font-size: 15px; max-width: 100%; } .lp-big { font-size: 48px; } .lp-prog { max-width: 70%; } }
     .lp-topic { text-decoration: none; color: #2B2622; background: #fff; border-radius: 20px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 0 #ECE9E4; }
@@ -95,16 +107,26 @@
             $__st  = $__stats->get($__t->id);
             $__n   = (int) ($__st->n ?? 0);
             $__pct = $__n > 0 ? (int) round($__st->ok / $__n * 100) : null;
+            $__q   = (int) ($__cnt[$__t->id] ?? 0);
         @endphp
+        @if($__q === 0)
+        {{-- ამ კლასში თემა არის, მაგრამ ბავშვის დონის კითხვა ჯერ არა — მკრთალი, არ იხსნება --}}
+        <div class="lp-card lp-off" style="background: {{ $__c }};" aria-disabled="true">
+            <span class="lp-big" aria-hidden="true">{{ $__symOf($__t->name, $loop->index) }}</span>
+            <b>{{ $__t->name }}</b>
+            <small>შენი დონის კითხვები მალე დაემატება</small>
+        </div>
+        @else
         <a href="{{ route('practice.show', $__t->id) }}" class="lp-card" style="background: {{ $__c }};">
             <span class="lp-big" aria-hidden="true">{{ $__symOf($__t->name, $loop->index) }}</span>
             @if(!$__n)<span class="lp-new">ახალი!</span>@endif
             <b>{{ $__t->name }}</b>
-            <small>{{ $__n > 0 ? $__n . ' ამოცანა' : 'დაიწყე!' }}{{ $__t->videos_count ? ' · 🎬 ვიდეო' : '' }}</small>
+            <small>{{ $__q }} კითხვა{{ $__t->videos_count ? ' · 🎬 ვიდეო' : '' }}</small>
             @if($__pct !== null)
-            <span class="lp-prog"><i><span style="width: {{ max(4, $__pct) }}%"></span></i><em>{{ $__pct }}% სწორი</em></span>
+            <span class="lp-prog"><i><span style="width: {{ max(4, $__pct) }}%"></span></i><em>✓ {{ (int) $__st->ok }} სწორი · {{ $__pct }}%</em></span>
             @endif
         </a>
+        @endif
         @empty
         <div class="lp-empty">თემები მალე გამოჩნდება — მშობელმა ჯერ პარამეტრები არ დააყენა.</div>
         @endforelse

@@ -62,8 +62,22 @@ class ChildSettingsController extends Controller
             ->latest()
             ->paginate(20);
 
+        // თემების მიხედვით: სულ რამდენი კითხვა ივარჯიშა, რამდენი სწორი და პროცენტი
+        $byTopic = PracticeAnswerLog::where('child_id', $child->id)
+            ->selectRaw('topic_id, COUNT(*) as n, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) as ok')
+            ->groupBy('topic_id')
+            ->with('topic:id,name')
+            ->get()
+            ->map(fn ($r) => (object) [
+                'name' => $r->topic?->name ?? '🔺 პირამიდა და სხვა',
+                'n'    => (int) $r->n,
+                'ok'   => (int) $r->ok,
+                'pct'  => $r->n > 0 ? (int) round($r->ok / $r->n * 100) : 0,
+            ])
+            ->sortByDesc('n')->values();
+
         return view('parent.child-practice-stats', compact(
-            'child', 'totalAnswered', 'totalWrong', 'todayAnswered', 'todayWrong', 'wrongAnswers'
+            'child', 'totalAnswered', 'totalWrong', 'todayAnswered', 'todayWrong', 'wrongAnswers', 'byTopic'
         ));
     }
 
