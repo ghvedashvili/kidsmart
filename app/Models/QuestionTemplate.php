@@ -567,6 +567,34 @@ class QuestionTemplate extends Model
     }
 
     /**
+     * derived ცვლადები დამოკიდებულების მიხედვით: ჯერ ის, რომელზეც სხვა დამოკიდებულია.
+     * ბაზის JSON სვეტი გასაღებებს თავისით ალაგებს (მოკლე სახელები წინ — „A“ „Q“-ზე ადრე),
+     * ამიტომ ჩაწერის რიგს ვერ ვენდობით: „A = kmin(Q, …)“ „Q“-მდე გამოითვლებოდა და 0 გამოდიოდა.
+     */
+    private static function orderDerived(array $derivedConf): array
+    {
+        $deps = [];
+        foreach ($derivedConf as $k => $c) {
+            preg_match_all('/[A-Za-z_][A-Za-z0-9_]*/', (string) ($c['derived'] ?? ''), $m);
+            $deps[$k] = array_values(array_filter(array_unique($m[0]), fn ($t) => $t !== (string) $k && array_key_exists($t, $derivedConf)));
+        }
+        $ordered = [];
+        while (count($ordered) < count($derivedConf)) {
+            $progress = false;
+            foreach ($derivedConf as $k => $c) {
+                if (isset($ordered[$k])) continue;
+                if (array_diff($deps[$k], array_keys($ordered))) continue;
+                $ordered[$k] = $c;
+                $progress = true;
+            }
+            if (! $progress) { // წრიული დამოკიდებულება — დარჩენილები ძველი რიგით
+                foreach ($derivedConf as $k => $c) $ordered[$k] ??= $c;
+            }
+        }
+        return $ordered;
+    }
+
+    /**
      * Rolls num_config's variables (random, derived, operator) up to 200 times,
      * retrying until `conditions` and (if set) uniqueness are satisfied — the same
      * variable-resolution rules generateNumeric() uses, factored out so text-answer
@@ -595,6 +623,7 @@ class QuestionTemplate extends Model
             }
         }
 
+        $derivedConf = self::orderDerived($derivedConf);
         $conditions = $this->conditions ?? [];
         $numVars = [];
 
@@ -879,6 +908,7 @@ class QuestionTemplate extends Model
             }
         }
 
+        $derivedConf = self::orderDerived($derivedConf);
         $conditions = $this->conditions ?? [];
         $numVars = [];
         $correct = 0;

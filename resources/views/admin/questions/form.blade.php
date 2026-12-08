@@ -2972,12 +2972,27 @@ function pickThemeVars() {
 // accepted — genPreviewNumeric() uses this to fold the formula/clean-division
 // check into the SAME retry loop as the conditions check (matching how PHP's
 // generateNumeric() retries the whole combination together, not just the vars).
+// derived ცვლადები დამოკიდებულების მიხედვით (QuestionTemplate::orderDerived-ის ასლი) —
+// ბაზიდან ჩატვირთული num_config-ის გასაღებები დალაგებულია, ამიტომ რიგს ვერ ვენდობით.
+function ksOrderDerived(rows) {
+    const names = new Set(rows.map(r => r.name));
+    const deps = {};
+    rows.forEach(r => { deps[r.name] = [...new Set((String(r.derived || '').match(/[A-Za-z_][A-Za-z0-9_]*/g) || []))].filter(t => t !== r.name && names.has(t)); });
+    const out = [], done = new Set();
+    while (out.length < rows.length) {
+        let progress = false;
+        rows.forEach(r => { if (!done.has(r.name) && deps[r.name].every(d => done.has(d))) { out.push(r); done.add(r.name); progress = true; } });
+        if (!progress) { rows.forEach(r => { if (!done.has(r.name)) { out.push(r); done.add(r.name); } }); }
+    }
+    return out;
+}
+
 function pickNumVars(extraCheck) {
     const confRows = ncRows.filter(r => r.name);
     const specialModes  = ['derived', 'operator', 'conditional'];
     const randomRows      = confRows.filter(r => !specialModes.includes(r.mode));
     const operatorRows    = confRows.filter(r => r.mode === 'operator');
-    const derivedRows     = confRows.filter(r => r.mode === 'derived');
+    const derivedRows     = ksOrderDerived(confRows.filter(r => r.mode === 'derived'));
     const conditionalRows = confRows.filter(r => r.mode === 'conditional');
     const unique = document.getElementById('uniqueNumVars')?.checked ?? false;
 
