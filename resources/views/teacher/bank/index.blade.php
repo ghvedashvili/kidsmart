@@ -8,7 +8,8 @@
         'flagged' => ['გამორთული (შეცდომით)', 'bi-flag', 'მასწავლებლების მიერ შეცდომით მონიშნული კითხვები — ადმინის გასწორებამდე ბავშვებს არ უჩანთ.'],
         'mine'    => ['ჩემი შეტყობინებები', 'bi-person-check', 'კითხვები, რომლებზეც შენ შეატყობინე შეცდომა, და მათი მდგომარეობა.'],
     ];
-    $__topics = $grades->flatMap(fn ($g) => $g->topics->map(fn ($t) => ['id' => $t->id, 'g' => $g->id, 'n' => $t->name . ($t->is_active ? '' : ' (გამორთული)')]))->values();
+    // თემები საერთოა ყველა კლასისთვის
+    $__topics = ($grades->first()?->topics ?? collect())->map(fn ($t) => ['id' => $t->id, 'n' => $t->name . ($t->is_active ? '' : ' (გამორთული)')])->values();
 @endphp
 <style>
     .tb-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -51,7 +52,7 @@
     </div>
 
     @if(session('success'))<div class="tq-flash" role="status">{{ session('success') }}</div>@endif
-    @php $__sortN = \Illuminate\Support\Facades\Schema::hasColumn('grades', 'is_sorting') ? \App\Models\QuestionTemplate::whereHas('topic.grade', fn ($g) => $g->where('is_sorting', true))->count() : 0; @endphp
+    @php $__sortN = \Illuminate\Support\Facades\Schema::hasColumn('grades', 'is_sorting') ? \App\Models\QuestionTemplate::whereHas('grade', fn ($g) => $g->where('is_sorting', true))->count() : 0; @endphp
     @if($__sortN)
     <a href="{{ route('teacher.sort.index') }}" class="tq-card" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#C24A0A;background:#FFF3EA;border-color:#FFD9BF;font-weight:800;padding:12px 16px;">
         <i class="bi bi-inboxes" style="font-size:20px;"></i>
@@ -126,7 +127,7 @@
             <div>
                 <div class="tb-top">
                     <span class="tq-pill id" title="კითხვის ID">#{{ $__q->id }}</span>
-                    <span class="tq-pill o">{{ $__q->topic?->grade?->name }} · {{ $__q->topic?->name }}</span>
+                    <span class="tq-pill o">{{ $__q->grade?->name }} · {{ $__q->topic?->name }}</span>
                     <span class="tq-pill">{{ $__q->is_olympiad ? 'ოლიმპიადა' : 'დონე ' . $__q->difficulty }}</span>
                     @if($__q->theme)<span class="tq-pill">{{ $__q->theme->name }}</span>@endif
                     @if($__p['special'])<span class="tq-pill y">{{ $__p['special'] }}</span>@endif
@@ -164,7 +165,7 @@ function tbTopics() {
     const sel = document.getElementById('tbTopic');
     const keep = sel.value || sel.dataset.sel;
     sel.innerHTML = '<option value="">ყველა</option>';
-    TB_TOPICS.filter(t => !g || String(t.g) === g).forEach(t => {
+    TB_TOPICS.forEach(t => {
         const o = document.createElement('option');
         o.value = t.id; o.textContent = t.n;
         if (String(t.id) === String(keep)) o.selected = true;

@@ -302,7 +302,7 @@ class ChildSettingsController extends Controller
         $themeIds = $data['theme_ids'] ?? [];
         if ($gradeChanged && !empty($themeIds) && !empty($data['grade_id'])) {
             $hasTemplates = QuestionTemplate::whereIn('theme_id', $themeIds)
-                ->whereHas('topic', fn ($q) => $q->where('grade_id', $data['grade_id']))
+                ->where('grade_id', $data['grade_id'])
                 ->exists();
             if (! $hasTemplates) {
                 $oldNames = Theme::whereIn('id', $themeIds)->pluck('name')->implode(', ');

@@ -21,7 +21,7 @@ class QuestionTemplateController extends Controller
     {
         $showTrashed = $request->boolean('trashed');
 
-        $query = $this->filteredQuery($request, $showTrashed)->with('topic.grade', 'theme', 'group');
+        $query = $this->filteredQuery($request, $showTrashed)->with('topic', 'grade', 'theme', 'group');
 
         // Grouped by topic (grade, then the topic's admin-assigned `sequence`,
         // then name) so the view can render collapsible topic sections instead
@@ -29,7 +29,7 @@ class QuestionTemplateController extends Controller
         // question far easier than the old `latest()` order, which scattered
         // every topic's questions randomly throughout the pages.
         $query->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-            ->orderBy('topics.grade_id')
+            ->orderBy('question_templates.grade_id')
             ->orderByRaw('topics.sequence IS NULL, topics.sequence')
             ->orderBy('topics.name')
             ->orderBy('question_templates.id', 'desc')
@@ -38,7 +38,7 @@ class QuestionTemplateController extends Controller
         return view('admin.questions.index', [
             'templates'   => $query->paginate(40),
             'grades'      => Grade::orderBy('number')->get(),
-            'topics'      => Topic::with('grade')->orderBy('grade_id')->get(),
+            'topics'      => Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
             'themes'      => Theme::orderBy('name')->get(),
             'filters'     => $request->only('grade_id', 'topic_id', 'theme_id', 'difficulty', 'search'),
             'themeVarMap' => $this->themeVarMap(),
@@ -60,19 +60,19 @@ class QuestionTemplateController extends Controller
         $query = $trashed ? QuestionTemplate::onlyTrashed() : QuestionTemplate::query();
 
         if ($request->filled('grade_id')) {
-            $query->whereHas('topic', fn($q) => $q->where('grade_id', $request->grade_id));
+            $query->where('question_templates.grade_id', $request->grade_id);
         }
         if ($request->filled('topic_id')) {
-            $query->where('topic_id', $request->topic_id);
+            $query->where('question_templates.topic_id', $request->topic_id);
         }
         if ($request->filled('theme_id')) {
-            $query->where('theme_id', $request->theme_id);
+            $query->where('question_templates.theme_id', $request->theme_id);
         }
         if ($request->filled('difficulty')) {
             if ($request->difficulty === 'olympiad') {
-                $query->where('is_olympiad', true);
+                $query->where('question_templates.is_olympiad', true);
             } else {
-                $query->where('difficulty', $request->difficulty)->where('is_olympiad', false);
+                $query->where('question_templates.difficulty', $request->difficulty)->where('question_templates.is_olympiad', false);
             }
         }
         if ($request->filled('search')) {
@@ -117,12 +117,12 @@ class QuestionTemplateController extends Controller
         return view('admin.questions.form', [
             'template'       => null,
             'grades'         => Grade::orderBy('number')->get(),
-            'topics'         => Topic::with('grade')->orderBy('grade_id')->get(),
+            'topics'         => Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
             'themes'         => Theme::orderBy('name')->get(),
             'themeVarMap'    => $this->themeVarMap(),
             'allThemesData'  => $this->allThemesData(),
             'defaultThemeId' => Theme::where('name', 'სტანდარტი')->value('id'),
-            'loadableTemplates' => QuestionTemplate::with('topic.grade')
+            'loadableTemplates' => QuestionTemplate::with('topic', 'grade')
                 ->orderBy('topic_id')->orderBy('id')
                 ->get(['id', 'topic_id', 'question_type', 'title', 'template_text']),
             'group'             => $group,
@@ -139,7 +139,7 @@ class QuestionTemplateController extends Controller
     public function data(QuestionTemplate $question)
     {
         return response()->json($question->only([
-            'topic_id', 'theme_id', 'difficulty', 'is_olympiad', 'is_active', 'sequence',
+            'grade_id', 'topic_id', 'theme_id', 'difficulty', 'is_olympiad', 'is_active', 'sequence',
             'question_type', 'answer_type', 'title', 'template_text', 'hint_text', 'correct_formula',
             'num_config', 'distractors', 'conditions',
         ]));
@@ -233,7 +233,7 @@ class QuestionTemplateController extends Controller
         return view('admin.questions.form', [
             'template'       => $question->load('topic'),
             'grades'         => Grade::orderBy('number')->get(),
-            'topics'         => Topic::with('grade')->orderBy('grade_id')->get(),
+            'topics'         => Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
             'themes'         => Theme::orderBy('name')->get(),
             'themeVarMap'    => $this->themeVarMap(),
             'allThemesData'  => $this->allThemesData(),
@@ -257,9 +257,9 @@ class QuestionTemplateController extends Controller
         // spans every page, not just the 40 rows currently rendered.
         if ($request->boolean('all')) {
             $templates = $this->filteredQuery($request)
-                ->with('topic.grade', 'theme')
+                ->with('topic', 'grade', 'theme')
                 ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-                ->orderBy('topics.grade_id')
+                ->orderBy('question_templates.grade_id')
                 ->orderByRaw('topics.sequence IS NULL, topics.sequence')
                 ->orderBy('topics.name')
                 ->orderBy('question_templates.is_olympiad')
@@ -271,7 +271,7 @@ class QuestionTemplateController extends Controller
         } else {
             $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:question_templates,id'])['ids'];
 
-            $templates = QuestionTemplate::with('topic.grade', 'theme')
+            $templates = QuestionTemplate::with('topic', 'grade', 'theme')
                 ->whereIn('id', $ids)
                 ->orderBy('topic_id')->orderBy('difficulty')
                 ->get();
@@ -294,9 +294,9 @@ class QuestionTemplateController extends Controller
     {
         if ($request->boolean('all')) {
             $templates = $this->filteredQuery($request)
-                ->with('topic.grade', 'theme')
+                ->with('topic', 'grade', 'theme')
                 ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-                ->orderBy('topics.grade_id')
+                ->orderBy('question_templates.grade_id')
                 ->orderByRaw('topics.sequence IS NULL, topics.sequence')
                 ->orderBy('topics.name')
                 ->orderBy('question_templates.is_olympiad')
@@ -307,7 +307,7 @@ class QuestionTemplateController extends Controller
                 ->get();
         } else {
             $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:question_templates,id'])['ids'];
-            $templates = QuestionTemplate::with('topic.grade', 'theme')->whereIn('id', $ids)->orderBy('topic_id')->orderBy('difficulty')->orderBy('id')->get();
+            $templates = QuestionTemplate::with('topic', 'grade', 'theme')->whereIn('id', $ids)->orderBy('topic_id')->orderBy('difficulty')->orderBy('id')->get();
         }
 
         // ერთი გენერირებული მაგალითი თითო კითხვაზე — AI-ს უადვილდება შაბლონის გაგება
@@ -319,7 +319,7 @@ class QuestionTemplateController extends Controller
             $nc = (array) ($t->num_config ?? []);
             $q = [
                 'id'              => $t->id,
-                'grade'           => $t->topic?->grade?->number,
+                'grade'           => $t->grade?->number,
                 'topic'           => $t->topic?->name,
                 'topic_id'        => $t->topic_id,
                 'theme'           => $t->theme?->name,
@@ -412,7 +412,7 @@ class QuestionTemplateController extends Controller
                 // already consume, so the PDF matches what the child actually sees.
                 'question_type' => $tpl->question_type ?? 'multiple_choice',
                 'broken'        => $broken,
-                'grade'         => $tpl->topic->grade->name,
+                'grade'         => $tpl->grade?->name,
                 'topic'         => $tpl->topic->name,
                 'difficulty'    => $tpl->difficulty,
                 'is_olympiad'   => (bool) $tpl->is_olympiad,
@@ -460,19 +460,21 @@ class QuestionTemplateController extends Controller
 
     /**
      * Quick "move" action from the questions list — lets an admin re-home a
-     * question to a different grade (via topic), topic, theme, or difficulty
-     * without opening the full edit form. Grade itself isn't a column on this
-     * model; picking a new grade just means picking a topic that belongs to it.
+     * question to a different grade, topic, theme, or difficulty without
+     * opening the full edit form. Topics are shared by every grade; the grade
+     * is the question's own column.
      */
     public function reassign(Request $request, QuestionTemplate $question)
     {
         $data = $request->validate([
+            'grade_id'   => 'nullable|exists:grades,id',
             'topic_id'   => 'required|exists:topics,id',
             'theme_id'   => 'nullable|exists:themes,id',
             'difficulty' => 'required|integer|min:1|max:5',
         ]);
+        $data['grade_id'] = (int) ($data['grade_id'] ?? $question->grade_id);
 
-        $grade = Topic::find($data['topic_id'])?->grade;
+        $grade = Grade::find($data['grade_id']);
         if (! $question->is_olympiad && $grade && $data['difficulty'] > $grade->max_level) {
             return response()->json(['error' => "ამ კლასს მაქსიმუმ {$grade->max_level} დონე აქვს"], 422);
         }
@@ -496,12 +498,14 @@ class QuestionTemplateController extends Controller
     public function duplicate(Request $request, QuestionTemplate $question)
     {
         $data = $request->validate([
+            'grade_id'   => 'nullable|exists:grades,id',
             'topic_id'   => 'required|exists:topics,id',
             'theme_id'   => 'nullable|exists:themes,id',
             'difficulty' => 'required|integer|min:1|max:5',
         ]);
+        $data['grade_id'] = (int) ($data['grade_id'] ?? $question->grade_id);
 
-        $grade = Topic::find($data['topic_id'])?->grade;
+        $grade = Grade::find($data['grade_id']);
         if (! $question->is_olympiad && $grade && $data['difficulty'] > $grade->max_level) {
             return response()->json(['error' => "ამ კლასს მაქსიმუმ {$grade->max_level} დონე აქვს"], 422);
         }
@@ -511,6 +515,7 @@ class QuestionTemplateController extends Controller
         }
 
         $copy = $question->replicate();
+        $copy->grade_id   = $data['grade_id'];
         $copy->topic_id   = $data['topic_id'];
         $copy->theme_id   = $data['theme_id'];
         $copy->difficulty = $data['difficulty'];
@@ -659,6 +664,7 @@ class QuestionTemplateController extends Controller
         $isSpecial   = $isPyramid || $isCode || $isCrossword || $isScale || $isDataTable;
 
         $raw = $request->validate([
+            'grade_id'        => 'required|exists:grades,id',
             'topic_id'        => 'required|exists:topics,id',
             'theme_id'        => 'nullable|exists:themes,id',
             'difficulty'      => 'required|integer|min:1|max:5',
@@ -687,7 +693,7 @@ class QuestionTemplateController extends Controller
         $isActive   = $request->boolean('is_active', true);
         $sequence   = $raw['sequence'] ?? null;
 
-        $grade = Topic::find($raw['topic_id'])?->grade;
+        $grade = Grade::find($raw['grade_id']);
         if (! $isOlympiad && $grade && $raw['difficulty'] > $grade->max_level) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'difficulty' => "ამ კლასს მაქსიმუმ {$grade->max_level} დონე აქვს",
@@ -699,6 +705,7 @@ class QuestionTemplateController extends Controller
             $pyrMax    = max(2, (int) ($numConfig['max_base']     ?? 9));
             $pyrHide   = max(1, (int) ($numConfig['hidden_count'] ?? 2));
             return [
+                'grade_id'        => $raw['grade_id'],
                 'topic_id'        => $raw['topic_id'],
                 'theme_id'        => null,
                 'difficulty'      => $raw['difficulty'],
@@ -727,6 +734,7 @@ class QuestionTemplateController extends Controller
             $revealedCount = max(0, min($rows * $cols - 1, (int)($numConfig['revealed_count'] ?? 0)));
             $opsStr  = implode('', $ops);
             return [
+                'grade_id'        => $raw['grade_id'],
                 'topic_id'        => $raw['topic_id'],
                 'theme_id'        => null,
                 'difficulty'      => $raw['difficulty'],
@@ -805,6 +813,7 @@ class QuestionTemplateController extends Controller
             $maxVal = max($minVal + 1, (int) ($numConfig['max_val'] ?? 100));
 
             return [
+                'grade_id'        => $raw['grade_id'],
                 'topic_id'        => $raw['topic_id'],
                 'theme_id'        => null,
                 'difficulty'      => $raw['difficulty'],
@@ -851,6 +860,7 @@ class QuestionTemplateController extends Controller
                 $uniqueVals ? 'განსხ' : 'გამეორ',
             ];
             return [
+                'grade_id'        => $raw['grade_id'],
                 'topic_id'        => $raw['topic_id'],
                 'theme_id'        => null,
                 'difficulty'      => $raw['difficulty'],
@@ -919,6 +929,7 @@ class QuestionTemplateController extends Controller
             }
 
             return [
+                'grade_id'        => $raw['grade_id'],
                 'topic_id'        => $raw['topic_id'],
                 'theme_id'        => null,
                 'difficulty'      => $raw['difficulty'],
@@ -955,6 +966,7 @@ class QuestionTemplateController extends Controller
         }
 
         return [
+            'grade_id'        => $raw['grade_id'],
             'topic_id'        => $raw['topic_id'],
             'theme_id'        => $raw['theme_id'] ?? null,
             'difficulty'      => $raw['difficulty'],

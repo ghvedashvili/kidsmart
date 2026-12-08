@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PracticeAnswerLog extends Model
 {
     protected $fillable = [
-        'child_id', 'topic_id', 'type', 'is_correct', 'prompt', 'given', 'correct',
+        'child_id', 'topic_id', 'grade_id', 'type', 'is_correct', 'prompt', 'given', 'correct',
     ];
 
     protected $casts = ['is_correct' => 'boolean'];

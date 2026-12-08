@@ -79,17 +79,19 @@ class TemplateDraftService
     // ─────────────────────────── ტექსტი → JSON ───────────────────────────
 
     /** @return array{questions: array, skipped: array} */
-    public function draft(string $raw, ?int $topicId, ?int $themeId): array
+    public function draft(string $raw, ?int $topicId, ?int $themeId, ?int $gradeId = null): array
     {
-        $topic = $topicId ? Topic::with('grade')->find($topicId) : null;
+        $topic = $topicId ? Topic::find($topicId) : null;
+        $grade = $gradeId ? Grade::find($gradeId) : null;
         $theme = $themeId ? Theme::find($themeId) : null;
-        $maxLevel = (int) ($topic?->grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
+        $maxLevel = (int) ($grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
 
         $questions = [];
         $skipped = [];
         foreach ($this->splitBlocks($raw) as $block) {
             $q = $this->draftOne($block, $theme, $maxLevel);
             if (isset($q['skip'])) { $skipped[] = ['text' => $q['text'], 'reason' => $q['skip']]; continue; }
+            if ($grade) $q['grade_id'] = $grade->id;
             if ($topic) $q['topic_id'] = $topic->id;
             if ($theme) $q['theme_id'] = $theme->id;
             $questions[] = $q;

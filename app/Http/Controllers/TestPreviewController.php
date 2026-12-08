@@ -23,18 +23,17 @@ class TestPreviewController extends Controller
 
         $grades = Grade::orderBy('number')->get();
         $themes = Theme::orderBy('name')->get();
-        $topics = Topic::orderBy('grade_id')->orderBy('name')->get();
+        $topics = Topic::ordered()->get(); // თემები საერთოა ყველა კლასისთვის
         $children = User::where('role', 'child')
             ->with('childSetting.grade', 'themes')
             ->orderBy('name')
             ->get();
 
         // all template combinations for cascading filters in JS
-        $templateCombos = QuestionTemplate::select('topic_id', 'theme_id', 'difficulty')
-            ->with('topic:id,grade_id')
+        $templateCombos = QuestionTemplate::select('grade_id', 'topic_id', 'theme_id', 'difficulty')
             ->get()
             ->map(fn($t) => [
-                'grade_id'   => $t->topic->grade_id,
+                'grade_id'   => $t->grade_id,
                 'topic_id'   => $t->topic_id,
                 'theme_id'   => $t->theme_id,
                 'difficulty' => $t->difficulty,
@@ -86,7 +85,7 @@ class TestPreviewController extends Controller
             $themeId = $validated['theme_id'] ?? null;
 
             $templates = QuestionTemplate::where('difficulty', $validated['difficulty'])
-                ->whereHas('topic', fn($q) => $q->where('grade_id', $validated['grade_id']))
+                ->where('grade_id', $validated['grade_id'])
                 ->when(!empty($validated['topic_id']), fn($q) => $q->where('topic_id', $validated['topic_id']))
                 ->when(!empty($themeId), fn($q) => $q->where('theme_id', $themeId))
                 ->with('topic')
@@ -154,7 +153,7 @@ class TestPreviewController extends Controller
     private function checkAllTemplates(): array
     {
         $templates = QuestionTemplate::where('is_active', true)
-            ->with('topic.grade', 'theme')
+            ->with('topic', 'grade', 'theme')
             ->get();
 
         $broken = [];

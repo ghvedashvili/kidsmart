@@ -25,14 +25,17 @@ if ($isAdmin) {
     $_kExpiring  = \App\Models\UserSubscription::whereBetween('expires_at', [today(), today()->addDays(7)])->count();
 
     // კონტენტის დაფარვა: კლასი × სირთულე
-    $_grades = \App\Models\Grade::orderBy('number')->withCount('topics')->get();
+    // თემები საერთოა: კლასის „თემა“ = რამდენ თემაშია ამ კლასის კითხვა
+    $_grades = \App\Models\Grade::orderBy('number')->get();
+    $_topicsPerGrade = \App\Models\QuestionTemplate::whereNotNull('grade_id')
+        ->selectRaw('grade_id, COUNT(DISTINCT topic_id) as c')->groupBy('grade_id')->pluck('c', 'grade_id');
+    $_grades->each(fn ($g) => $g->topics_count = (int) ($_topicsPerGrade[$g->id] ?? 0));
     $_cover  = \App\Models\QuestionTemplate::query()
-        ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-        ->selectRaw('topics.grade_id as grade_id, question_templates.difficulty as difficulty, count(*) as c')
-        ->groupBy('topics.grade_id', 'question_templates.difficulty')
+        ->selectRaw('grade_id, difficulty, count(*) as c')
+        ->groupBy('grade_id', 'difficulty')
         ->get()
         ->groupBy('grade_id');
-    $_emptyTopics = \App\Models\Topic::doesntHave('questionTemplates')->selectRaw('grade_id, count(*) as c')->groupBy('grade_id')->pluck('c', 'grade_id');
+    $_emptyTopics = [];
 }
 @endphp
 

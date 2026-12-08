@@ -6,7 +6,7 @@
 @php
     $__edit = $question->exists;
     $__topicId = old('topic_id', $question->topic_id);
-    $__gradeId = old('grade_id', optional($grades->first(fn($g) => $g->topics->contains('id', $__topicId)))->id ?? $grades->first()?->id);
+    $__gradeId = old('grade_id', $question->grade_id ?? $grades->first()?->id);
     $__mode = old('mode', $td['mode'] ?? ($question->answer_type === 'numeric_input' ? 'input' : 'choice'));
     $__wrong = old('wrong', $td['wrong'] ?? []);
     $__auto = old('auto', $__edit ? (int) ($td['auto'] ?? 1) : 1);
@@ -304,8 +304,11 @@
                 var errs = res.d && res.d.errors ? Object.values(res.d.errors)[0][0] : (res.d && res.d.message) || 'ვერ დაემატა, სცადე თავიდან.';
                 ntMsgSet(errs, 'err'); return;
             }
-            var g = GRADES[gradeSel.value];
-            if (g && !g.topics.some(function (t) { return String(t.id) === String(res.d.id); })) g.topics.push({ id: res.d.id, name: res.d.name });
+            // თემები საერთოა — ახალი თემა ყველა კლასის სიაში
+            Object.keys(GRADES).forEach(function (k) {
+                var g = GRADES[k];
+                if (!g.topics.some(function (t) { return String(t.id) === String(res.d.id); })) g.topics.push({ id: res.d.id, name: res.d.name });
+            });
             fillGrade(false);
             topicSel.value = String(res.d.id);
             topicSel.dispatchEvent(new Event('change', { bubbles: true }));

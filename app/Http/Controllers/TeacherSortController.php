@@ -28,8 +28,8 @@ class TeacherSortController extends Controller
         $search = trim((string) $request->query('search', ''));
         $sortGrades = Grade::where('is_sorting', true)->orderBy('number')->get();
 
-        $questions = QuestionTemplate::whereHas('topic', fn ($t) => $t->whereIn('grade_id', $sortGrades->pluck('id')))
-            ->with('topic.grade', 'theme')
+        $questions = QuestionTemplate::whereIn('grade_id', $sortGrades->pluck('id'))
+            ->with('topic', 'grade', 'theme')
             ->when($search !== '', function ($q) use ($search) {
                 if (preg_match('/^#\s*(\d+)$/u', $search, $m)) return $q->where('id', (int) $m[1]);
                 return $q->where(fn ($w) => $w->where('template_text', 'like', "%{$search}%")->orWhere('title', 'like', "%{$search}%")
@@ -41,42 +41,46 @@ class TeacherSortController extends Controller
         $preview = [];
         foreach ($questions as $q) $preview[$q->id] = $this->sampleText($q);
 
-        // გადასატანი ადგილები: ყველა კლასი, გარდა დასახარისხებლისა (გამორთულიც — წარწერით)
-        $targets = Grade::where('is_sorting', false)->orderByDesc('is_active')->orderBy('number')
-            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get();
+        // გადასატანი ადგილები: ყველა კლასი, გარდა დასახარისხებლისა (გამორთულიც — წარწერით); თემები საერთოა
+        $targets = Grade::where('is_sorting', false)->orderByDesc('is_active')->orderBy('number')->get();
+        $topics  = Topic::orderByDesc('is_active')->ordered()->get();
 
-        return view('teacher.sort.index', compact('questions', 'preview', 'targets', 'sortGrades', 'search'));
+        return view('teacher.sort.index', compact('questions', 'preview', 'targets', 'topics', 'sortGrades', 'search'));
     }
 
     public function move(Request $request, QuestionTemplate $question)
     {
-        abort_unless((bool) $question->topic?->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
+        abort_unless((bool) $question->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
         $data = $request->validate([
-            'topic_id'   => 'required|integer|exists:topics,id',
+            'grade_id'   => 'required|integer|exists:grades,id',
+            'topic_id'   => 'nullable|integer|exists:topics,id',
             'difficulty' => 'required|integer|min:1|max:5',
             'note'       => 'nullable|string|max:1000',
-        ], ['topic_id.required' => 'აირჩიე თემა.', 'difficulty.required' => 'აირჩიე დონე.']);
+        ], ['grade_id.required' => 'აირჩიე კლასი.', 'difficulty.required' => 'აირჩიე დონე.']);
 
-        $topic = Topic::with('grade')->findOrFail($data['topic_id']);
-        abort_if((bool) $topic->grade?->is_sorting, 422, 'აირჩიე სხვა კლასის თემა.');
-        $max = (int) ($topic->grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
+        // თემები საერთოა — მასწავლებელი ირჩევს კლასსა და დონეს (თემის შეცვლა არასავალდებულოა)
+        $grade = Grade::findOrFail($data['grade_id']);
+        abort_if((bool) $grade->is_sorting, 422, 'აირჩიე სხვა კლასი.');
+        $topic = ! empty($data['topic_id']) ? Topic::findOrFail($data['topic_id']) : $question->topic;
+        $max = (int) ($grade->max_level ?: Grade::DEFAULT_MAX_LEVEL);
         $difficulty = min((int) $data['difficulty'], $max);
 
-        $from = trim(($question->topic?->grade?->name ?? '') . ' · ' . ($question->topic?->name ?? ''), ' ·');
-        $to   = "{$topic->grade?->name} · {$topic->name} · დონე {$difficulty}";
+        $from = trim(($question->grade?->name ?? '') . ' · ' . ($question->topic?->name ?? ''), ' ·');
+        $to   = "{$grade->name} · {$topic?->name} · დონე {$difficulty}";
         $note = trim((string) ($data['note'] ?? ''));
 
         $td = (array) ($question->teacher_data ?? []);
         $td['sorted'] = ['by' => auth()->id(), 'name' => auth()->user()->name, 'at' => now()->toDateTimeString(), 'from' => $from, 'to' => $to,
             // ადმინმა თუ უარყო — კითხვა აქ ბრუნდება (QuestionReviewController::reject)
-            'from_topic_id' => $question->topic_id, 'from_difficulty' => $question->difficulty,
+            'from_grade_id' => $question->grade_id, 'from_topic_id' => $question->topic_id, 'from_difficulty' => $question->difficulty,
             'from_status' => $question->review_status, 'from_active' => (bool) $question->is_active];
         if ($note !== '') $td['teacher_comment'] = $note;
         $td['history'] = $this->pushHistory($td, 'sorted', "{$from} → {$to}" . ($note !== '' ? "\n" . $note : ''));
 
         // გადატანილი კითხვა ადმინის დადასტურებას ელოდება — მანამდე ბავშვებს არ უჩანთ
         $question->forceFill([
-            'topic_id'      => $topic->id,
+            'grade_id'      => $grade->id,
+            'topic_id'      => $topic?->id ?? $question->topic_id,
             'difficulty'    => $difficulty,
             'review_status' => QuestionTemplate::REVIEW_PENDING,
             'submitted_at'  => now(),
@@ -94,7 +98,7 @@ class TeacherSortController extends Controller
     /** შენიშვნა / რეკომენდაცია ადმინისთვის — გადატანის გარეშე (ისტორიაში ჩაიწერება, ადმინი განხილვისას ნახავს) */
     public function note(Request $request, QuestionTemplate $question)
     {
-        abort_unless((bool) $question->topic?->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
+        abort_unless((bool) $question->grade?->is_sorting, 422, 'ეს კითხვა უკვე დახარისხებულია.');
         $text = trim($request->validate(['note' => 'required|string|max:1000'], ['note.required' => 'ჩაწერე შენიშვნა.'])['note']);
         $td = (array) ($question->teacher_data ?? []);
         $td['history'] = $this->pushHistory($td, 'comment', $text);

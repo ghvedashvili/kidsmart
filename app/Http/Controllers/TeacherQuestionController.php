@@ -46,7 +46,7 @@ class TeacherQuestionController extends Controller
         };
 
         $questions = $applySearch(QuestionTemplate::where('created_by', $uid)->where('review_status', $tab))
-            ->with(['topic.grade', 'reviewer:id,name'])
+            ->with(['topic', 'grade', 'reviewer:id,name'])
             ->orderByDesc($tab === 'pending' ? 'submitted_at' : 'reviewed_at')
             ->paginate(20)->withQueryString();
 
@@ -111,7 +111,7 @@ class TeacherQuestionController extends Controller
     public function show(QuestionTemplate $question, TeacherQuestionBuilder $builder)
     {
         $this->authorizeOwn($question);
-        $question->load(['topic.grade', 'theme', 'reviewer:id,name']);
+        $question->load(['topic', 'grade', 'theme', 'reviewer:id,name']);
         $samples = $builder->samples($question->only($question->getFillable()), $question->theme);
         return view('teacher.questions.show', compact('question', 'samples'));
     }
@@ -126,13 +126,13 @@ class TeacherQuestionController extends Controller
     /** ფორმის „ნახე როგორ დაინახავს ბავშვი“ — 3 ვარიანტი (JSON) */
     /**
      * მასწავლებელი ამატებს ახალ თემას კითხვის ფორმიდან (JSON).
-     * იგივე სახელის თემა ამ კლასში უკვე თუ არის — ახალს არ ვქმნით, არსებულს ვაბრუნებთ.
+     * თემები საერთოა ყველა კლასისთვის — იგივე სახელის თემა თუ არის, ახალს არ ვქმნით, არსებულს ვაბრუნებთ.
      * ცარიელი თემა ბავშვს არაფერს აჩვენებს — კითხვები მაინც ადმინის დადასტურების შემდეგ ერთვება.
      */
     public function storeTopic(Request $request)
     {
         $data = $request->validate([
-            'grade_id' => 'required|integer|exists:grades,id',
+            'grade_id' => 'nullable|integer|exists:grades,id',
             'name'     => 'required|string|min:2|max:100',
         ], [
             'name.required' => 'ჩაწერე თემის სახელი.',
@@ -141,10 +141,9 @@ class TeacherQuestionController extends Controller
         ]);
         $name = preg_replace('/\s+/u', ' ', trim($data['name']));
 
-        $topic = Topic::where('grade_id', $data['grade_id'])->get()
-            ->first(fn ($t) => mb_strtolower(trim($t->name)) === mb_strtolower($name));
+        $topic = Topic::get()->first(fn ($t) => mb_strtolower(trim($t->name)) === mb_strtolower($name));
         $existed = (bool) $topic;
-        $topic ??= Topic::create(['grade_id' => $data['grade_id'], 'name' => $name, 'is_active' => true]);
+        $topic ??= Topic::create(['name' => $name, 'is_active' => true]);
 
         return response()->json(['id' => $topic->id, 'name' => $topic->name . ($topic->is_active ? '' : ' (გამორთული)'), 'existed' => $existed]);
     }
@@ -167,6 +166,7 @@ class TeacherQuestionController extends Controller
     private function validateAndBuild(Request $request, TeacherQuestionBuilder $builder, bool $forPreview = false): array
     {
         $data = $request->validate([
+            'grade_id'    => ($forPreview ? 'nullable' : 'required') . '|integer|exists:grades,id',
             'topic_id'    => ($forPreview ? 'nullable' : 'required') . '|integer|exists:topics,id',
             'theme_id'    => 'nullable|integer|exists:themes,id',
             'difficulty'  => 'nullable|integer|min:1|max:5',
@@ -184,7 +184,8 @@ class TeacherQuestionController extends Controller
             'ranges.*.min'=> 'nullable|integer|min:0|max:100000',
             'ranges.*.max'=> 'nullable|integer|min:0|max:100000',
         ], [
-            'topic_id.required' => 'აირჩიე კლასი და თემა.',
+            'grade_id.required' => 'აირჩიე კლასი.',
+            'topic_id.required' => 'აირჩიე თემა.',
             'text.required'     => 'ჩაწერე კითხვის ტექსტი.',
             'answer.required'   => 'ჩაწერე სწორი პასუხი.',
         ]);
@@ -196,6 +197,7 @@ class TeacherQuestionController extends Controller
             'auto'        => $request->boolean('auto'),
             'hint'        => $data['hint'] ?? null,
             'difficulty'  => (int) ($data['difficulty'] ?? 1),
+            'grade_id'    => isset($data['grade_id']) ? (int) $data['grade_id'] : null,
             'topic_id'    => (int) ($data['topic_id'] ?? Topic::value('id')),
             'theme_id'    => $data['theme_id'] ?? $this->defaultThemeId(),
             'is_olympiad' => $request->boolean('is_olympiad'),
@@ -239,8 +241,10 @@ class TeacherQuestionController extends Controller
 
     private function formData(QuestionTemplate $q): array
     {
-        $grades = Grade::orderByDesc('is_active')->orderBy('number') // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
-            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get(); // გამორთული თემებიც (წარწერით)
+        $grades = Grade::orderByDesc('is_active')->orderBy('number')->get(); // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
+        // თემები საერთოა ყველა კლასისთვის — ყველა კლასს ერთი და იგივე სია (გამორთული თემებიც, წარწერით)
+        $topics = Topic::orderByDesc('is_active')->ordered()->get();
+        $grades->each(fn ($g) => $g->setRelation('topics', $topics));
         return [
             'question' => $q,
             'td'       => (array) ($q->teacher_data ?? []),

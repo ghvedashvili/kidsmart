@@ -9,8 +9,7 @@
     $coins         = $setting?->coins ?? 0;
     $achCount      = auth()->user()->achievements()->count();
     $totalTestsCount = auth()->user()->tests()->whereNotNull('completed_at')->count();
-    $practiceTopicsCount = \App\Models\Topic::where('grade_id', $setting?->grade_id)
-        ->whereHas('questionTemplates')->count();
+    $practiceTopicsCount = $setting?->grade_id ? \App\Models\Topic::forGrade($setting->grade_id)->count() : 0;
 
     $doneDates = auth()->user()->tests()->whereNotNull('completed_at')
         ->pluck('completed_at')->map(fn($d) => $d->format('Y-m-d'))->unique();

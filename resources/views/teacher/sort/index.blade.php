@@ -3,7 +3,8 @@
 @section('content')
 @include('teacher.partials.styles')
 @php
-    $__topics = $targets->flatMap(fn ($g) => $g->topics->map(fn ($t) => ['id' => $t->id, 'g' => $g->id, 'n' => $t->name . ($t->is_active ? '' : ' (გამორთული)')]))->values();
+    // თემები საერთოა ყველა კლასისთვის
+    $__topics = $topics->map(fn ($t) => ['id' => $t->id, 'n' => $t->name . ($t->is_active ? '' : ' (გამორთული)')])->values();
     $__max = $targets->mapWithKeys(fn ($g) => [$g->id => (int) ($g->max_level ?: 3)]);
 @endphp
 <style>
@@ -72,13 +73,15 @@
             <form class="ts-move" method="POST" action="{{ route('teacher.sort.move', $__q) }}" data-ts="{{ $__q->id }}" data-note="{{ route('teacher.sort.note', $__q) }}">
                 @csrf
                 <label>კლასი
-                    <select class="ts-g" required>
+                    <select name="grade_id" class="ts-g" required>
                         <option value="">— აირჩიე —</option>
                         @foreach($targets as $__g)<option value="{{ $__g->id }}">{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
                     </select>
                 </label>
                 <label class="grow">თემა
-                    <select name="topic_id" class="ts-t" required disabled><option value="">— ჯერ კლასი —</option></select>
+                    <select name="topic_id" class="ts-t" required>
+                        @foreach($__topics as $__t)<option value="{{ $__t['id'] }}" @selected($__t['id'] === $__q->topic_id)>{{ $__t['n'] }}</option>@endforeach
+                    </select>
                 </label>
                 <label>დონე
                     <select name="difficulty" class="ts-d" required>
@@ -112,9 +115,6 @@
     document.querySelectorAll('.ts-move').forEach(function (f) {
         const g = f.querySelector('.ts-g'), t = f.querySelector('.ts-t'), d = f.querySelector('.ts-d'), err = f.querySelector('.ts-err');
         g.addEventListener('change', function () {
-            const list = TOPICS.filter(x => String(x.g) === g.value);
-            t.innerHTML = '<option value="">— აირჩიე —</option>' + list.map(x => '<option value="' + x.id + '">' + x.n.replace(/</g, '&lt;') + '</option>').join('');
-            t.disabled = !g.value;
             const max = MAX[g.value] || 5;
             Array.from(d.options).forEach(o => { o.hidden = o.disabled = +o.value > max; });
             if (+d.value > max) d.value = String(max);
@@ -147,7 +147,7 @@
         f.addEventListener('submit', function (e) {
             e.preventDefault();
             err.textContent = '';
-            if (!t.value) { err.textContent = 'აირჩიე კლასი და თემა.'; return; }
+            if (!g.value) { err.textContent = 'აირჩიე კლასი.'; return; }
             const btn = f.querySelector('button[type=submit]');
             btn.disabled = true;
             fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })

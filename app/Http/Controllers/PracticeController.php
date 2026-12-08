@@ -23,11 +23,11 @@ class PracticeController extends Controller
         $child   = auth()->user();
         $gradeId = $child->childSetting?->grade_id;
 
-        $videoTopics = Topic::where('grade_id', $gradeId)
+        $videoTopics = $gradeId ? Topic::forGrade($gradeId)
             ->with(['videos' => fn($q) => $q->orderBy('order')])
             ->whereHas('videos')
-            ->orderBy('name')
-            ->get();
+            ->ordered()
+            ->get() : collect();
 
         return view('child.practice-topics', compact('videoTopics'));
     }
@@ -46,7 +46,7 @@ class PracticeController extends Controller
         }
 
         $topic = Topic::findOrFail((int) $slug);
-        abort_if($topic->grade_id !== $child->childSetting?->grade_id, 403);
+        abort_unless($child->childSetting?->grade_id && Topic::forGrade($child->childSetting->grade_id)->whereKey($topic->id)->exists(), 403);
         abort_if(! $topic->is_active, 404);
 
         return view('child.practice', ['type' => 'topic', 'topic' => $topic, 'slug' => $slug]);
@@ -72,7 +72,7 @@ class PracticeController extends Controller
         }
 
         $topic = Topic::findOrFail((int) $slug);
-        abort_if($topic->grade_id !== $setting?->grade_id, 403);
+        abort_unless($setting?->grade_id && Topic::forGrade($setting->grade_id)->whereKey($topic->id)->exists(), 403);
         abort_if(! $topic->is_active, 404);
         return $this->questionFromTopic($setting, $topic);
     }
@@ -147,6 +147,7 @@ class PracticeController extends Controller
         $service = new TestGeneratorService();
 
         $topicTemplates = QuestionTemplate::where('topic_id', $topic->id)
+            ->where('grade_id', $setting->grade_id)
             ->where('difficulty', $setting->difficulty)
             ->where('is_olympiad', false)
             ->where('is_active', true)
@@ -156,6 +157,7 @@ class PracticeController extends Controller
 
         if ($topicTemplates->isEmpty()) {
             $topicTemplates = QuestionTemplate::where('topic_id', $topic->id)
+                ->where('grade_id', $setting->grade_id)
                 ->where('is_olympiad', false)
                 ->where('is_active', true)
                 ->whereNotIn('question_type', ['scale', 'data_table'])
@@ -330,6 +332,7 @@ class PracticeController extends Controller
         PracticeAnswerLog::create([
             'child_id'   => $child->id,
             'topic_id'   => $topicId,
+            'grade_id'   => $child->childSetting?->grade_id,
             'type'       => $qtype,
             'is_correct' => $isCorrect,
             'prompt'     => $prompt,

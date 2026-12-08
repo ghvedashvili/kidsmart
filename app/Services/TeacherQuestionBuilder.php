@@ -22,14 +22,15 @@ class TeacherQuestionBuilder
     ) {}
 
     /**
-     * @param array{text:string, answer:string, wrong:array, mode:string, auto:bool, hint:?string, difficulty:int, topic_id:int, theme_id:?int, is_olympiad:bool} $in
+     * @param array{text:string, answer:string, wrong:array, mode:string, auto:bool, hint:?string, difficulty:int, grade_id:?int, topic_id:int, theme_id:?int, is_olympiad:bool} $in
      * @return array{attrs: array, samples: array, auto_used: bool, notes: array, error: ?string}
      */
     public function build(array $in): array
     {
-        $topic = Topic::with('grade')->find($in['topic_id']);
+        $topic = Topic::find($in['topic_id']);
+        $grade = ! empty($in['grade_id']) ? Grade::find($in['grade_id']) : null;
         $theme = ! empty($in['theme_id']) ? Theme::find($in['theme_id']) : null;
-        $maxLevel = (int) ($topic?->grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
+        $maxLevel = (int) ($grade?->max_level ?: Grade::DEFAULT_MAX_LEVEL);
         $text = trim(preg_replace("/[ \t]+/u", ' ', (string) $in['text']));
         $answer = trim((string) $in['answer']);
         $wrong = array_values(array_filter(array_map(fn ($w) => trim((string) $w), (array) ($in['wrong'] ?? [])), fn ($w) => $w !== '' && $w !== $answer));
@@ -43,6 +44,7 @@ class TeacherQuestionBuilder
         if ($isChoice && ! $isNumber && count($wrong) < 2) return $this->fail('ტექსტური პასუხისთვის ჩაწერე მინიმუმ 2 არასწორი პასუხი.');
 
         $common = [
+            'grade_id'      => $grade?->id,
             'topic_id'      => $topic?->id,
             'theme_id'      => $theme?->id,
             'difficulty'    => max(1, min($maxLevel, (int) ($in['difficulty'] ?? 1))),

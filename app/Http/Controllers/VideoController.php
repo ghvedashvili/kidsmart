@@ -19,10 +19,11 @@ class VideoController extends Controller
             return view('child.videos', ['topics' => collect(), 'child' => $child]);
         }
 
-        $topics = Topic::where('grade_id', $gradeId)
+        // თემები საერთოა — ვაჩვენებთ იმ თემებს, რომლებშიც ბავშვის კლასისთვის კითხვა არის
+        $topics = Topic::forGrade($gradeId)
             ->with(['videos' => fn($q) => $q->orderBy('order')])
             ->whereHas('videos')
-            ->orderBy('name')
+            ->ordered()
             ->get();
 
         return view('child.videos', compact('topics', 'child'));

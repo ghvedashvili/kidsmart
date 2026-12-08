@@ -3,11 +3,11 @@
 @php
     $__s     = auth()->user()->childSetting;
     $__topics = $__s?->grade_id
-        ? \App\Models\Topic::where('grade_id', $__s->grade_id)->where('is_active', true)
-            ->whereHas('questionTemplates')->withCount('videos')->orderBy('sequence')->orderBy('name')->get()
+        ? \App\Models\Topic::forGrade($__s->grade_id)->withCount('videos')->ordered()->get() // მხოლოდ თემები, სადაც ამ კლასის კითხვაა
         : collect();
     $__stats = $__topics->isEmpty() ? collect() : \App\Models\PracticeAnswerLog::where('child_id', auth()->id())
         ->whereIn('topic_id', $__topics->pluck('id'))
+        ->where('grade_id', $__s->grade_id)
         ->selectRaw('topic_id, COUNT(*) as n, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) as ok')
         ->groupBy('topic_id')->get()->keyBy('topic_id');
     // ფერადი ბარათები (როგორც თამაშებზე): ფერი რიგით, სიმბოლო — თემის სახელიდან

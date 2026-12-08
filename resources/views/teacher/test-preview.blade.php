@@ -161,7 +161,7 @@
         <div class="result-meta">🔍 შემოწმებულია ყველა აქტიური შაბლონი — {{ count($brokenTemplates) }} გატეხილი</div>
         @forelse($brokenTemplates as $b)
         <div class="q-card" style="border-color:#F5C2C2;background:#FFFAFA;">
-            <div class="q-num">#{{ $b['template']->id }} <span class="q-topic">{{ $b['template']->topic->grade->name ?? '' }} / {{ $b['template']->topic->name ?? '' }}</span></div>
+            <div class="q-num">#{{ $b['template']->id }} <span class="q-topic">{{ $b['template']->grade->name ?? '' }} / {{ $b['template']->topic->name ?? '' }}</span></div>
             <div class="q-text">{{ $b['template']->template_text ?: '(' . $b['template']->question_type . ')' }}</div>
             <div class="err" style="margin-bottom:10px;">⚠ {{ $b['error'] }}</div>
             <a href="{{ route('admin.questions.edit', $b['template']) }}" class="btn-gen soft"><i class="bi bi-pencil"></i> გასწორება</a>
@@ -337,7 +337,7 @@
 
 <script>
 const _combos   = @json($templateCombos);
-const _topics   = @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name, 'grade_id' => $t->grade_id])->values());
+const _topics   = @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values());
 const _themes   = @json($themes->map(fn($t) => ['id' => $t->id, 'name' => $t->name, 'icon' => $t->icon ?? ''])->values());
 const _preTopic = {{ $selectedTopicId ? (int)$selectedTopicId : 'null' }};
 const _preTheme = {{ $selectedThemeId ? (int)$selectedThemeId : 'null' }};
@@ -362,7 +362,7 @@ function updateTopics(gid) {
     const prev = topicId();
     const avail = new Set(filteredCombos(gid, null, null).map(c => c.topic_id));
     sel.innerHTML = '<option value="">— თემა —</option>';
-    _topics.filter(t => !gid || t.grade_id == gid).forEach(t => {
+    _topics.forEach(t => { // თემები საერთოა — ჩანს, თუ ამ კლასში კითხვა აქვს (avail)
         if (!avail.has(t.id)) return;
         const o = new Option(t.name, t.id, false, t.id === prev || t.id === _preTopic);
         sel.add(o);

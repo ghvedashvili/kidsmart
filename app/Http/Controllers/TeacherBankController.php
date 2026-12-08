@@ -39,13 +39,13 @@ class TeacherBankController extends Controller
             'mine'    => QuestionTemplate::where('flagged_by', auth()->id()),
             default   => $this->bankScope(QuestionTemplate::query()),
         };
-        $query->with(['topic.grade', 'theme', 'flagger:id,name']);
+        $query->with(['topic', 'grade', 'theme', 'flagger:id,name']);
 
         $this->applyFilters($query, $f);
 
         if ($view === 'all') {
             $query->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-                ->orderBy('topics.grade_id')
+                ->orderBy('question_templates.grade_id')
                 ->orderByRaw('topics.sequence IS NULL, topics.sequence')
                 ->orderBy('question_templates.difficulty')
                 ->orderBy('question_templates.id')
@@ -65,8 +65,10 @@ class TeacherBankController extends Controller
             'flagged' => QuestionTemplate::where('review_status', QuestionTemplate::REVIEW_FLAGGED)->count(),
             'mine'    => QuestionTemplate::where('flagged_by', auth()->id())->count(),
         ];
-        $grades = Grade::orderByDesc('is_active')->orderBy('number') // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
-            ->with(['topics' => fn ($t) => $t->orderByDesc('is_active')->orderBy('sequence')])->get(); // გამორთული თემებიც (წარწერით)
+        $grades = Grade::orderByDesc('is_active')->orderBy('number')->get(); // გამორთული კლასებიც — მასწავლებელს მათი კითხვებიც სჭირდება
+        // თემები საერთოა ყველა კლასისთვის — თითო კლასს იგივე სია (გამორთული თემებიც, წარწერით)
+        $topics = \App\Models\Topic::orderByDesc('is_active')->ordered()->get();
+        $grades->each(fn ($g) => $g->setRelation('topics', $topics));
 
         return view('teacher.bank.index', compact('questions', 'preview', 'counts', 'grades', 'view', 'f'));
     }
@@ -88,9 +90,9 @@ class TeacherBankController extends Controller
             $query->whereIn('question_templates.id', $ids);
         }
 
-        $templates = $query->with('topic.grade', 'theme')
+        $templates = $query->with('topic', 'grade', 'theme')
             ->join('topics', 'topics.id', '=', 'question_templates.topic_id')
-            ->orderBy('topics.grade_id')
+            ->orderBy('question_templates.grade_id')
             ->orderByRaw('topics.sequence IS NULL, topics.sequence')
             ->orderBy('topics.name')
             ->orderBy('question_templates.is_olympiad')
@@ -107,7 +109,7 @@ class TeacherBankController extends Controller
     public function show(QuestionTemplate $question, TeacherQuestionBuilder $builder)
     {
         $this->authorizeVisible($question);
-        $question->load(['topic.grade', 'theme', 'flagger:id,name', 'reviewer:id,name']);
+        $question->load(['topic', 'grade', 'theme', 'flagger:id,name', 'reviewer:id,name']);
 
         $special = self::SPECIAL[$question->question_type ?? ''] ?? null;
         // ინტერაქტიული კითხვა (პირამიდა, კოდი…) — სრული გენერაცია და იგივე რენდერი, რაც ტესტის გადახედვაში
@@ -169,7 +171,7 @@ class TeacherBankController extends Controller
     /** კლასი / თემა / დონე / ძებნა — სიასაც და PDF-საც ერთნაირად */
     private function applyFilters(Builder $query, array $f): void
     {
-        if (! empty($f['grade_id']))  $query->whereHas('topic', fn ($q) => $q->where('grade_id', $f['grade_id']));
+        if (! empty($f['grade_id']))  $query->where('question_templates.grade_id', $f['grade_id']);
         if (! empty($f['topic_id']))  $query->where('question_templates.topic_id', $f['topic_id']);
         if (($f['difficulty'] ?? '') === 'olympiad') {
             $query->where('question_templates.is_olympiad', true);

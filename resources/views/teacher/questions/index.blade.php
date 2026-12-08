@@ -81,7 +81,7 @@
         <article class="tq-card tq-item">
             <div class="tq-item-top">
                 <span class="tq-pill id" title="კითხვის ID">#{{ $__q->id }}</span>
-                <span class="tq-pill o">{{ $__q->topic?->grade?->name }} · {{ $__q->topic?->name }}</span>
+                <span class="tq-pill o">{{ $__q->grade?->name }} · {{ $__q->topic?->name }}</span>
                 <span class="tq-pill">დონე {{ $__q->difficulty }}</span>
                 <span class="tq-pill">{{ $__types[$__q->answer_type] ?? 'ასარჩევი' }}</span>
                 @if($__q->is_olympiad)<span class="tq-pill y">ოლიმპიადა</span>@endif

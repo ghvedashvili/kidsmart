@@ -248,14 +248,15 @@ class AchievementService
                 ->count(),
         ]);
 
+        // თემები საერთოა — ვხსნით მხოლოდ იმ არჩეულ თემებს, რომლებშიც ახალ კლასში კითხვა არ არის
         $child->topics()->detach(
-            $child->topics()->where('topics.grade_id', '!=', $nextGrade->id)->pluck('topics.id')->all()
+            $child->topics()->pluck('topics.id')->diff(Topic::forGrade($nextGrade->id)->pluck('topics.id'))->all()
         );
 
         $themeIds = $child->themes()->pluck('themes.id')->all();
         if ($themeIds) {
             $hasTemplates = \App\Models\QuestionTemplate::whereIn('theme_id', $themeIds)
-                ->whereHas('topic', fn ($q) => $q->where('grade_id', $nextGrade->id))
+                ->where('grade_id', $nextGrade->id)
                 ->exists();
             $defaultThemeId = \App\Models\Theme::where('name', 'სტანდარტი')->value('id');
             if (! $hasTemplates && $defaultThemeId) {
@@ -418,7 +419,7 @@ class AchievementService
         $gradeId = $setting->grade_id;
 
         $baseQuery = fn () => PracticeAnswerLog::where('child_id', $child->id)
-            ->whereHas('topic', fn ($q) => $q->where('grade_id', $gradeId));
+            ->where('grade_id', $gradeId);
 
         $practiceCount = $baseQuery()->count();
 
@@ -443,7 +444,7 @@ class AchievementService
         // none are specifically assigned.
         $childTopicIds = $child->topics()->pluck('topics.id');
         if ($childTopicIds->isEmpty()) {
-            $childTopicIds = Topic::where('grade_id', $gradeId)->pluck('id');
+            $childTopicIds = Topic::forGrade($gradeId)->pluck('topics.id');
         }
         $answeredTopicIds = $baseQuery()->distinct()->pluck('topic_id');
         $fullRotation = $childTopicIds->isNotEmpty() && $childTopicIds->diff($answeredTopicIds)->isEmpty();
@@ -488,7 +489,7 @@ class AchievementService
             ->map(fn ($t) => $t->completed_at->toDateString());
 
         $practiceDays = PracticeAnswerLog::where('child_id', $child->id)
-            ->whereHas('topic', fn ($q) => $q->where('grade_id', $gradeId))
+            ->where('grade_id', $gradeId)
             ->get()
             ->map(fn ($l) => $l->created_at->toDateString());
 

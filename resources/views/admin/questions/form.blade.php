@@ -222,12 +222,14 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px;">
                     <div>
                         <div class="lbl">კლასი</div>
-                        <select id="gradeFilter" class="fc" style="margin-bottom:0;" onchange="onGradeChange(this.value)">
+                        @php $__selGrade = old('grade_id', $template?->grade_id ?? ($group ?? null)?->templates->first()?->grade_id ?? ($baseTemplate ?? null)?->grade_id); @endphp
+                        <select name="grade_id" id="gradeFilter" class="fc" style="margin-bottom:0;" onchange="onGradeChange(this.value)" required>
                             <option value="">— კლასი —</option>
                             @foreach($grades as $grade)
-                            <option value="{{ $grade->id }}">{{ $grade->name }}</option>
+                            <option value="{{ $grade->id }}" @selected((string) $__selGrade === (string) $grade->id)>{{ $grade->name }}</option>
                             @endforeach
                         </select>
+                        @error('grade_id')<div class="err">{{ $message }}</div>@enderror
                     </div>
                     <div>
                         <div class="lbl">თემა</div>
@@ -873,7 +875,8 @@ const _KS = {
     conditions:         @json($template?->conditions ?? []),
     themeVarMap:        {},
     varGroups:          [],
-    topicsByGrade:      @json($topics->groupBy('grade_id')->map(fn($g) => $g->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values())),
+    // თემები საერთოა ყველა კლასისთვის
+    allTopics:          @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values()),
     maxLevelByGrade:    @json($grades->pluck('max_level', 'id')),
     selectedTopic:      {{ (int)($template?->topic_id ?? 0) }},
     selectedTheme:      {{ (int)($template?->theme_id ?? $defaultThemeId ?? 0) }},
@@ -903,19 +906,8 @@ function onTemplateInput() {
     previewDebounce();
 }
 
-// ── Grade → Topic cascade
+// ── კლასი → დონის ზღვარი (თემები საერთოა ყველა კლასისთვის — სია არ იცვლება)
 function onGradeChange(gradeId) {
-    const sel = document.getElementById('topicSelect');
-    const prev = +sel.value;
-    sel.innerHTML = '<option value="">— აირჩიე —</option>';
-    const list = gradeId
-        ? (_KS.topicsByGrade[gradeId] || [])
-        : Object.values(_KS.topicsByGrade).flat();
-    list.forEach(t => {
-        const opt = new Option(t.name, t.id);
-        if (t.id === prev || t.id === _KS.selectedTopic) opt.selected = true;
-        sel.add(opt);
-    });
     applyGradeMaxLevel(gradeId);
 }
 
@@ -3898,7 +3890,7 @@ document.getElementById('condRows').addEventListener('focusin', function(e) {
 function onLoadGradeChange(gradeId) {
     const topicSel = document.getElementById('loadTopicSelect');
     topicSel.innerHTML = '<option value="">— თემა —</option>';
-    const list = gradeId ? (_KS.topicsByGrade[gradeId] || []) : [];
+    const list = gradeId ? _KS.allTopics : [];
     list.forEach(t => topicSel.add(new Option(t.name, t.id)));
     topicSel.disabled = !gradeId;
     updateLoadTplVisibility();
@@ -3980,24 +3972,12 @@ function loadSelectedTemplate() {
 function loadIntoForm(data) {
     document.getElementById('titleInput').value = data.title || '';
 
-    // Topic (+ keep the grade filter dropdown in sync for display purposes)
-    let placed = false;
-    for (const [gId, topics] of Object.entries(_KS.topicsByGrade)) {
-        if (topics.some(t => t.id === data.topic_id)) {
-            document.getElementById('gradeFilter').value = gId;
-            const sel = document.getElementById('topicSelect');
-            sel.innerHTML = '<option value="">— აირჩიე —</option>';
-            topics.forEach(t => {
-                const opt = new Option(t.name, t.id);
-                if (t.id === data.topic_id) opt.selected = true;
-                sel.add(opt);
-            });
-            applyGradeMaxLevel(gId);
-            placed = true;
-            break;
-        }
+    // კლასი და თემა (თემები საერთოა)
+    if (data.grade_id) {
+        document.getElementById('gradeFilter').value = data.grade_id;
+        applyGradeMaxLevel(String(data.grade_id));
     }
-    if (!placed) document.getElementById('topicSelect').value = data.topic_id;
+    document.getElementById('topicSelect').value = data.topic_id;
 
     // Difficulty / olympiad
     if (data.is_olympiad) {
@@ -4189,24 +4169,9 @@ function array_key_exists_js(key, obj) { return obj && Object.prototype.hasOwnPr
         if (btn) { btn.classList.add('at-sel'); btn.textContent = '☑ არცერთი სწორეა'; }
     }
 
-    // Restore grade filter based on selected topic (edit / validation failure)
-    const curTopicId = +document.getElementById('topicSelect').value;
-    if (curTopicId) {
-        for (const [gId, topics] of Object.entries(_KS.topicsByGrade)) {
-            if (topics.some(t => t.id === curTopicId)) {
-                document.getElementById('gradeFilter').value = gId;
-                const sel = document.getElementById('topicSelect');
-                sel.innerHTML = '<option value="">— აირჩიე —</option>';
-                topics.forEach(t => {
-                    const opt = new Option(t.name, t.id);
-                    if (t.id === curTopicId) opt.selected = true;
-                    sel.add(opt);
-                });
-                applyGradeMaxLevel(gId);
-                break;
-            }
-        }
-    }
+    // კლასის დონის ზღვარი (რედაქტირება / ვალიდაციის შეცდომა — კლასი სერვერიდან უკვე არჩეულია)
+    const curGradeId = document.getElementById('gradeFilter').value;
+    if (curGradeId) applyGradeMaxLevel(curGradeId);
 
     // Restore answer type toggle
     const initType = _KS.answerType || 'numeric';

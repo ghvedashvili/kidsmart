@@ -199,7 +199,7 @@
     <form method="GET" class="filters" id="filterForm">
         <input type="text" name="search" class="fc" placeholder="🔍 ძებნა — ტექსტი, ფორმულა ან ID (#123)..."
             value="{{ $filters['search'] ?? '' }}" style="min-width:220px;">
-        <select name="grade_id" class="fc" id="gradeFilter" onchange="onGradeChange(this.value)">
+        <select name="grade_id" class="fc" id="gradeFilter" onchange="this.form.submit()">
             <option value="">ყველა კლასი</option>
             @foreach($grades as $grade)
             <option value="{{ $grade->id }}" {{ ($filters['grade_id'] ?? '') == $grade->id ? 'selected' : '' }}>
@@ -211,7 +211,7 @@
             <option value="">ყველა თემა</option>
             @foreach($topics as $topic)
             <option value="{{ $topic->id }}" {{ ($filters['topic_id'] ?? '') == $topic->id ? 'selected' : '' }}>
-                {{ $topic->grade->name }} / {{ $topic->name }}
+                {{ $topic->name }}
             </option>
             @endforeach
         </select>
@@ -247,7 +247,8 @@
         // whenever a filter (grade, theme, difficulty, search...) happened to
         // narrow a page down to a single topic's worth of results.
         $showGroups = $templates->isNotEmpty() && empty($filters['topic_id']);
-        $sections   = $showGroups ? $templates->getCollection()->groupBy('topic_id') : collect(['_all' => $templates->getCollection()]);
+        // ჯგუფი = კლასი + თემა (თემა საერთოა, კითხვას თავისი კლასი აქვს)
+        $sections   = $showGroups ? $templates->getCollection()->groupBy(fn ($t) => $t->grade_id . '-' . $t->topic_id) : collect(['_all' => $templates->getCollection()]);
     @endphp
     @if($showGroups)
     <div class="q-expand">
@@ -261,7 +262,7 @@
         <div class="topic-group">
             <div class="topic-group-header" onclick="this.parentElement.classList.toggle('collapsed')">
                 <span class="topic-group-arrow">▾</span>
-                <span class="topic-group-title">{{ $section->first()->topic->grade->name }} / {{ $section->first()->topic->name }}</span>
+                <span class="topic-group-title">{{ $section->first()->grade?->name ?? '—' }} / {{ $section->first()->topic?->name }}</span>
                 <span class="topic-group-count">{{ $section->count() }}</span>
             </div>
             <div class="topic-group-body">
@@ -434,36 +435,8 @@
 </div>
 
 <script>
-// grade → topic filtering
-const _allTopics = @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name, 'grade_id' => $t->grade_id]));
-const _topicsByGrade = {};
-_allTopics.forEach(t => { (_topicsByGrade[t.grade_id] = _topicsByGrade[t.grade_id] || []).push(t); });
-const _selectedTopic = {{ (int)($filters['topic_id'] ?? 0) }};
-
-function onGradeChange(gradeId) {
-    const sel = document.getElementById('topicFilter');
-    const prev = sel.value;
-    sel.innerHTML = '<option value="">ყველა თემა</option>';
-    const list = gradeId ? (_topicsByGrade[gradeId] || []) : _allTopics;
-    list.forEach(t => {
-        const opt = new Option(t.name, t.id);
-        if (String(t.id) === String(prev) || t.id === _selectedTopic) opt.selected = true;
-        sel.add(opt);
-    });
-    document.getElementById('filterForm').submit();
-}
-
-(function () {
-    const gradeId = document.getElementById('gradeFilter').value;
-    if (!gradeId) return;
-    const sel = document.getElementById('topicFilter');
-    sel.innerHTML = '<option value="">ყველა თემა</option>';
-    (_topicsByGrade[gradeId] || []).forEach(t => {
-        const opt = new Option(t.name, t.id);
-        if (t.id === _selectedTopic) opt.selected = true;
-        sel.add(opt);
-    });
-})();
+// თემები საერთოა ყველა კლასისთვის — კლასის ფილტრი თემების სიას აღარ ცვლის
+const _allTopics = @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values());
 
 const THEME_VARS = @json($themeVarMap);
 @verbatim
@@ -641,9 +614,8 @@ function lpOverlayClick(e) {
     if (e.target === document.getElementById('lpOverlay')) closeLivePreview();
 }
 
-// ── Reassign modal — change grade (via topic)/topic/theme/difficulty from the
-// list without opening the full edit form. Reuses _topicsByGrade already built
-// above for the filter bar's grade→topic cascade.
+// ── Reassign modal — change grade/topic/theme/difficulty from the list without
+// opening the full edit form. Topics are shared by every grade (_allTopics).
 let rsId = null, rsDiff = 1, rsIsOlympiad = false, rsQType = 'multiple_choice', rsMode = 'move';
 
 function openReassign(btn, mode) {
@@ -688,8 +660,10 @@ function onRsGradeChange() {
 }
 function rebuildRsTopics(gradeId, keepTopicId) {
     const sel = document.getElementById('rsTopic');
+    const keep = keepTopicId || sel.value;
+    keepTopicId = keep;
     sel.innerHTML = '';
-    (_topicsByGrade[gradeId] || []).forEach(t => {
+    _allTopics.forEach(t => {
         const opt = new Option(t.name, t.id);
         if (keepTopicId && String(t.id) === String(keepTopicId)) opt.selected = true;
         sel.add(opt);
@@ -737,7 +711,7 @@ async function saveReassign() {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                 'Accept': 'application/json',
             },
-            body: JSON.stringify({ topic_id: topicId, theme_id: themeVal || null, difficulty: rsDiff }),
+            body: JSON.stringify({ grade_id: document.getElementById('rsGrade').value || null, topic_id: topicId, theme_id: themeVal || null, difficulty: rsDiff }),
         });
         const data = await r.json();
         if (!r.ok) {

@@ -20,7 +20,7 @@
 
 <div class="q-meta">
     <span class="q-tag qid" title="კითხვის ID — ძებნაში ჩაწერე #{{ $tpl->id }}">ID #{{ $tpl->id }}</span>
-    <span class="q-tag">{{ $tpl->topic->grade->name }}</span>
+    <span class="q-tag">{{ $tpl->grade?->name }}</span>
     <span class="q-tag">{{ $tpl->topic->name }}</span>
     @if($tpl->theme)
     <span class="q-tag theme">{{ $tpl->theme->icon ?? '' }} {{ $tpl->theme->name }}</span>
@@ -45,7 +45,7 @@
         @php
             $rsData = [
                 'data-id'         => $tpl->id,
-                'data-grade'      => $tpl->topic->grade_id,
+                'data-grade'      => $tpl->grade_id,
                 'data-topic'      => $tpl->topic_id,
                 'data-theme'      => $tpl->theme_id,
                 'data-difficulty' => $tpl->difficulty,

@@ -22,7 +22,7 @@ class QuestionReviewController extends Controller
             default    => QuestionTemplate::REVIEW_PENDING,
         };
         $questions = QuestionTemplate::where('review_status', $status)
-            ->with(['topic.grade', 'theme', 'creator:id,name,email', 'flagger:id,name'])
+            ->with(['topic', 'grade', 'theme', 'creator:id,name,email', 'flagger:id,name'])
             ->orderBy($status === QuestionTemplate::REVIEW_FLAGGED ? 'flagged_at' : 'submitted_at')
             ->paginate(15)->withQueryString();
 
@@ -66,6 +66,7 @@ class QuestionReviewController extends Controller
             $td['sort_rejected'] = array_merge((array) $td['sorted'], ['rejected_at' => now()->toDateTimeString(), 'rejected_by' => auth()->user()->name, 'comment' => trim($data['comment'])]);
             unset($td['sorted']);
             $question->forceFill([
+                'grade_id'       => $back['grade_id'],
                 'topic_id'       => $back['topic_id'],
                 'difficulty'     => $back['difficulty'],
                 'review_status'  => $back['status'],
@@ -113,29 +114,28 @@ class QuestionReviewController extends Controller
     }
 
     /**
-     * მასწავლებლის დახარისხებით გადატანილი კითხვის საწყისი ადგილი (დასახარისხებელი კლასის თემა).
-     * ძველ ჩანაწერებს from_topic_id არ აქვს — მაშინ „from“ ტექსტით (კლასი · თემა) ან პირველი დასახარისხებელი თემა.
+     * მასწავლებლის დახარისხებით გადატანილი კითხვის საწყისი ადგილი: დასახარისხებელი კლასი (თემა იგივე, რაც იყო).
+     * ძველ ჩანაწერებს from_grade_id არ აქვს — მაშინ პირველი დასახარისხებელი კლასი.
      */
     private function sortOrigin(QuestionTemplate $q): ?array
     {
         $s = (array) (($q->teacher_data ?? [])['sorted'] ?? []);
-        if (! $s || $q->topic?->grade?->is_sorting) return null;
+        if (! $s || $q->grade?->is_sorting) return null;
 
-        $topic = ! empty($s['from_topic_id']) ? \App\Models\Topic::with('grade')->find($s['from_topic_id']) : null;
-        if (! $topic?->grade?->is_sorting) {
-            $topics = \App\Models\Topic::with('grade')->whereHas('grade', fn ($g) => $g->where('is_sorting', true))->orderBy('id')->get();
-            $topic = $topics->first(fn ($t) => trim($t->grade->name . ' · ' . $t->name) === trim((string) ($s['from'] ?? '')))
-                ?? $topics->first(fn ($t) => $t->grade->name === trim(explode('·', (string) ($s['from'] ?? ''))[0]))
-                ?? $topics->first();
-        }
-        if (! $topic) return null;
+        $grade = ! empty($s['from_grade_id']) ? \App\Models\Grade::find($s['from_grade_id']) : null;
+        if (! $grade?->is_sorting) $grade = \App\Models\Grade::where('is_sorting', true)->orderBy('number')->first();
+        if (! $grade) return null;
+
+        $topicId = ! empty($s['from_topic_id']) && \App\Models\Topic::whereKey($s['from_topic_id'])->exists() ? (int) $s['from_topic_id'] : $q->topic_id;
+        $topic = \App\Models\Topic::find($topicId);
 
         return [
-            'topic_id'   => $topic->id,
+            'grade_id'   => $grade->id,
+            'topic_id'   => $topicId,
             'difficulty' => (int) ($s['from_difficulty'] ?? $q->difficulty ?? 1),
             'status'     => array_key_exists('from_status', $s) ? $s['from_status'] : QuestionTemplate::REVIEW_APPROVED,
             'active'     => (bool) ($s['from_active'] ?? false),
-            'label'      => trim($topic->grade->name . ' · ' . $topic->name),
+            'label'      => trim($grade->name . ' · ' . ($topic?->name ?? ''), ' ·'),
         ];
     }
 

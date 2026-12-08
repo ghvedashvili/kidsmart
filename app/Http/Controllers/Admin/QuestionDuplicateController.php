@@ -29,11 +29,11 @@ class QuestionDuplicateController extends Controller
         $scope     = $f['scope'] ?? 'grade';
         $withOff   = (bool) ($f['inactive'] ?? true);
 
-        $rows = QuestionTemplate::with('topic.grade:id,name,number')
+        $rows = QuestionTemplate::with('grade:id,name,number', 'topic')
             ->when(! $withOff, fn ($q) => $q->where('is_active', true))
-            ->when(! empty($f['grade_id']), fn ($q) => $q->whereHas('topic', fn ($t) => $t->where('grade_id', $f['grade_id'])))
+            ->when(! empty($f['grade_id']), fn ($q) => $q->where('grade_id', $f['grade_id']))
             ->whereNotNull('template_text')
-            ->get(['id', 'topic_id', 'title', 'template_text', 'correct_formula', 'difficulty', 'is_active', 'is_olympiad']);
+            ->get(['id', 'grade_id', 'topic_id', 'title', 'template_text', 'correct_formula', 'difficulty', 'is_active', 'is_olympiad']);
 
         // ანაბეჭდები + სიტყვების ინდექსი (რომ ყველა წყვილი არ შევადაროთ)
         $fp = [];
@@ -64,8 +64,9 @@ class QuestionDuplicateController extends Controller
             }
             foreach (array_keys($cand) as $o) {
                 $ta = $byId[$id]->topic; $tb = $byId[$o]->topic;
-                if ($scope === 'topic' && $ta?->id !== $tb?->id) continue;
-                if ($scope === 'grade' && $ta?->grade_id !== $tb?->grade_id) continue;
+                // „თემა“ = იგივე კლასი და იგივე თემა (თემები საერთოა)
+                if ($scope === 'topic' && ($ta?->id !== $tb?->id || $byId[$id]->grade_id !== $byId[$o]->grade_id)) continue;
+                if ($scope === 'grade' && $byId[$id]->grade_id !== $byId[$o]->grade_id) continue;
                 $pct = TemplateImportService::similarity($p, $fp[$o]);
                 if ($pct < $threshold) continue;
                 $pairs[] = [$id, $o, $pct, $p['fx'] === $fp[$o]['fx']];

@@ -52,8 +52,8 @@ class PlacementService
             ->where('question_templates.is_olympiad', false)
             ->where('topics.is_active', true)
             ->where(fn ($q) => $q->whereNull('question_templates.question_type')->orWhere('question_templates.question_type', 'multiple_choice'))
-            ->whereIn('topics.grade_id', $grades->pluck('id'))
-            ->select('topics.grade_id', 'question_templates.difficulty')->distinct()->get()
+            ->whereIn('question_templates.grade_id', $grades->pluck('id'))
+            ->select('question_templates.grade_id', 'question_templates.difficulty')->distinct()->get()
             ->mapWithKeys(fn ($r) => [$r->grade_id . ':' . $r->difficulty => true]);
 
         $out = [];
@@ -116,7 +116,8 @@ class PlacementService
         $themeIds = $child->themes()->pluck('themes.id')->all();
 
         $base = fn () => QuestionTemplate::query()
-            ->whereHas('topic', fn ($q) => $q->where('grade_id', $rank['g'])->where('is_active', true))
+            ->where('grade_id', $rank['g'])
+            ->whereHas('topic', fn ($q) => $q->where('is_active', true))
             ->where('difficulty', $rank['l'])
             ->where('is_active', true)
             ->where('is_olympiad', false)
@@ -215,10 +216,10 @@ class PlacementService
             'difficulty_streak' => 0,
         ]);
 
-        // ძველი კლასის არჩეული თემები ითიშება; თემატიკა თუ ახალ კლასში არ არის — სტანდარტული
-        $child->topics()->sync($child->topics()->where('topics.grade_id', $rank['g'])->pluck('topics.id')->all());
+        // თემები საერთოა — არჩეული თემებიდან ვტოვებთ მხოლოდ იმას, რომელშიც ახალ კლასში კითხვა არის; თემატიკა თუ ახალ კლასში არ არის — სტანდარტული
+        $child->topics()->sync($child->topics()->forGrade($rank['g'])->pluck('topics.id')->all());
         $themeIds = $child->themes()->pluck('themes.id')->all();
-        if ($themeIds && ! QuestionTemplate::whereIn('theme_id', $themeIds)->whereHas('topic', fn ($q) => $q->where('grade_id', $rank['g']))->exists()) {
+        if ($themeIds && ! QuestionTemplate::whereIn('theme_id', $themeIds)->where('grade_id', $rank['g'])->exists()) {
             $def = Theme::where('name', 'სტანდარტი')->value('id');
             $child->themes()->sync($def ? [$def] : []);
         }

@@ -83,7 +83,7 @@
             <div class="dp-it">
                 <div class="m">
                     <a class="id" href="{{ route('admin.questions.edit', $__q->id) }}" target="_blank" rel="noopener" title="რედაქტირება ახალ ჩანართში">#{{ $__q->id }}</a>
-                    <span>{{ $__q->topic?->grade?->name }} · {{ $__q->topic?->name }}</span>
+                    <span>{{ $__q->grade?->name }} · {{ $__q->topic?->name }}</span>
                     <span class="dp-pill">დონე {{ $__q->difficulty }}</span>
                     @if($__q->is_olympiad)<span class="dp-pill org">ოლიმპიადა</span>@endif
                     @unless($__q->is_active)<span class="dp-pill off">გამორთული</span>@endunless

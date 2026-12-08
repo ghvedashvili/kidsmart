@@ -78,9 +78,11 @@ class TemplateImportService
     {
         // ნაგულისხმევი თემა/თემატიკა იმპორტის გვერდიდან — თუ JSON-ში არ წერია ან „[...]“ ჩანაცვლების ადგილია
         $isBlank = fn ($v) => $v === null || $v === '' || (is_string($v) && str_starts_with(trim($v), '['));
+        if (! empty($defaults['grade_id']) && $isBlank($q['grade_id'] ?? null) && $isBlank($q['grade'] ?? null)) {
+            $q['grade_id'] = (int) $defaults['grade_id'];
+        }
         if (! empty($defaults['topic_id']) && $isBlank($q['topic_id'] ?? null) && $isBlank($q['topic'] ?? null)) {
             $q['topic_id'] = (int) $defaults['topic_id'];
-            unset($q['grade'], $q['grade_id']);
         }
         if (! empty($defaults['theme_id']) && $isBlank($q['theme_id'] ?? null) && $isBlank($q['theme'] ?? null)) {
             $q['theme_id'] = (int) $defaults['theme_id'];
@@ -113,19 +115,18 @@ class TemplateImportService
         elseif (isset($q['grade']) && is_numeric($q['grade'])) $grade = Grade::where('number', (int) $q['grade'])->first();
         elseif (isset($q['grade'])) $grade = Grade::where('name', trim((string) $q['grade']))->first();
 
+        // თემები საერთოა ყველა კლასისთვის — თემა სახელით ან topic_id-ით, კლასი ცალკე (grade / grade_id)
         $topic = null;
         if (isset($q['topic_id'])) {
-            $topic = Topic::with('grade')->find((int) $q['topic_id']);
-        } elseif (! empty($q['topic'])) {
+            $topic = Topic::find((int) $q['topic_id']);
+        }
+        if (! $topic && ! empty($q['topic'])) {
             $name = mb_strtolower(trim((string) $q['topic']));
-            $cands = Topic::with('grade')->get()->filter(fn ($t) => mb_strtolower(trim($t->name)) === $name);
-            if ($grade) $cands = $cands->where('grade_id', $grade->id);
-            if ($cands->count() > 1) $errors[] = "თემა „{$q['topic']}“ რამდენიმე კლასშია — მიუთითე grade ან topic_id.";
-            $topic = $cands->count() === 1 ? $cands->first() : null;
+            $topic = Topic::get()->first(fn ($t) => mb_strtolower(trim($t->name)) === $name);
         }
         if (! $topic) $errors[] = 'თემა ვერ მოიძებნა' . (! empty($q['topic']) ? " („{$q['topic']}“)" : '') . ' — გამოიყენე ზუსტი სახელი ან topic_id ინსტრუქციის სიიდან.';
-        if ($topic && $grade && $topic->grade_id !== $grade->id) $errors[] = "თემა „{$topic->name}“ არჩეულ კლასს არ ეკუთვნის.";
-        $grade = $topic?->grade ?? $grade;
+        if (! $grade && $replace) $grade = $replace->grade;
+        if (! $grade) $errors[] = 'კლასი ვერ მოიძებნა' . (isset($q['grade']) ? " („{$q['grade']}“)" : '') . ' — მიუთითე "grade" (კლასის ნომერი) ან grade_id.';
 
         $theme = null;
         if (isset($q['theme_id'])) $theme = Theme::find((int) $q['theme_id']);
@@ -266,6 +267,7 @@ class TemplateImportService
         }
 
         $attrs = [
+            'grade_id'        => $grade?->id,
             'topic_id'        => $topic?->id,
             'theme_id'        => $theme?->id,
             'difficulty'      => $difficulty,
@@ -502,8 +504,8 @@ class TemplateImportService
     {
         if ($this->dupIndex === null) {
             $this->dupIndex = [];
-            foreach (QuestionTemplate::with('topic.grade:id,name')->get(['id', 'topic_id', 'template_text', 'correct_formula']) as $ex) {
-                $this->dupIndex[] = ['id' => $ex->id, 'topic' => trim(($ex->topic?->grade?->name ?? '') . ' · ' . ($ex->topic?->name ?? ''), ' ·')]
+            foreach (QuestionTemplate::with('grade:id,name', 'topic')->get(['id', 'topic_id', 'template_text', 'correct_formula']) as $ex) {
+                $this->dupIndex[] = ['id' => $ex->id, 'topic' => trim(($ex->grade?->name ?? '') . ' · ' . ($ex->topic?->name ?? ''), ' ·')]
                     + self::fingerprint((string) $ex->template_text, $ex->correct_formula);
             }
         }
@@ -621,15 +623,16 @@ class TemplateImportService
     public function buildPrompt(): string
     {
         $grades = Grade::orderBy('number')->get();
-        $topics = Topic::orderBy('grade_id')->orderBy('sequence')->get()->groupBy('grade_id');
+        $topics = Topic::ordered()->get();
         $themes = Theme::with('variables.group')->orderBy('name')->get();
 
-        $cat = "კლასები და თემები (გამოიყენე ზუსტად ეს სახელები ან topic_id):\n";
+        $cat = "კლასები (grade — კლასის ნომერი; კითხვის დონე ამ ზღვარში):\n";
         foreach ($grades as $g) {
             $max = $g->max_level ?: Grade::DEFAULT_MAX_LEVEL;
-            $cat .= "- grade {$g->number} ({$g->name}, დონეები 1–{$max}):\n";
-            foreach ($topics[$g->id] ?? [] as $t) $cat .= "    • topic_id {$t->id}: {$t->name}\n";
+            $cat .= "- grade {$g->number} ({$g->name}, დონეები 1–{$max})\n";
         }
+        $cat .= "\nთემები — საერთოა ყველა კლასისთვის (გამოიყენე ზუსტად ეს სახელები ან topic_id; კლასს ცალკე წერ grade-ში):\n";
+        foreach ($topics as $t) $cat .= "    • topic_id {$t->id}: {$t->name}\n";
         $cat .= "\nთემატიკები (theme) და მათი ცვლადები — ტექსტში ჩასვი როგორც {{ცვლადი}}:\n";
         foreach ($themes as $th) {
             $cat .= "- theme \"{$th->name}\" (theme_id {$th->id}):\n";

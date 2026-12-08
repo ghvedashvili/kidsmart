@@ -96,10 +96,17 @@
     <textarea name="text" class="ks-input qi-json" style="min-height:200px;font-family:inherit !important;font-size:14px !important;" placeholder="ამოცანა №1&#10;ეზოში თამაშობდა 12 ბიჭი. … რამდენი ბიჭი თამაშობს ახლა ეზოში?&#10;ა) ოთხი   ბ) ათი   გ) თვრამეტი   დ) თექვსმეტი">{{ old('text', $text) }}</textarea>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
         <div class="ks-field">
-            <label class="ks-label" for="qiTopicT">თემა (კლასი)</label>
+            <label class="ks-label" for="qiGradeT">კლასი</label>
+            <select id="qiGradeT" name="default_grade_id" class="ks-input" required>
+                <option value="">— აირჩიე —</option>
+                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected(old('default_grade_id', $defaults['grade_id'] ?? null) == $__g->id)>{{ $__g->name }}</option>@endforeach
+            </select>
+        </div>
+        <div class="ks-field">
+            <label class="ks-label" for="qiTopicT">თემა</label>
             <select id="qiTopicT" name="default_topic_id" class="ks-input" required>
                 <option value="">— აირჩიე —</option>
-                @foreach($topics as $__t)<option value="{{ $__t->id }}" @selected(old('default_topic_id', $defaults['topic_id'] ?? null) == $__t->id)>{{ $__t->grade?->name }} · {{ $__t->name }}</option>@endforeach
+                @foreach($topics as $__t)<option value="{{ $__t->id }}" @selected(old('default_topic_id', $defaults['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}</option>@endforeach
             </select>
         </div>
         <div class="ks-field">
@@ -142,10 +149,17 @@
     <textarea id="qiJson" name="json" class="ks-input qi-json" placeholder='{"questions": [ ... ]}'>{{ old('json', $json) }}</textarea>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
         <div class="ks-field">
+            <label class="ks-label" for="qiGrade">ნაგულისხმევი კლასი (თუ JSON-ში არ წერია)</label>
+            <select id="qiGrade" name="default_grade_id" class="ks-input">
+                <option value="">— JSON-იდან —</option>
+                @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected(($defaults['grade_id'] ?? null) == $__g->id)>{{ $__g->name }}</option>@endforeach
+            </select>
+        </div>
+        <div class="ks-field">
             <label class="ks-label" for="qiTopic">ნაგულისხმევი თემა (თუ JSON-ში არ წერია)</label>
             <select id="qiTopic" name="default_topic_id" class="ks-input">
                 <option value="">— JSON-იდან —</option>
-                @foreach($topics as $__t)<option value="{{ $__t->id }}" @selected(($defaults['topic_id'] ?? null) == $__t->id)>{{ $__t->grade?->name }} · {{ $__t->name }}</option>@endforeach
+                @foreach($topics as $__t)<option value="{{ $__t->id }}" @selected(($defaults['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}</option>@endforeach
             </select>
         </div>
         <div class="ks-field">
@@ -203,7 +217,7 @@
             $__st = $__it['status'];
             // თემა / დონე — ორივე უნდა იყოს არჩეული, რომ შენახვა გამოჩნდეს (თემატიკა არასავალდებულოა)
             $__a = $__it['attrs'];
-            $__missing = array_keys(array_filter(['თემა' => empty($__a['topic_id']), 'დონე' => empty($__a['difficulty'])]));
+            $__missing = array_keys(array_filter(['კლასი' => empty($__a['grade_id']), 'თემა' => empty($__a['topic_id']), 'დონე' => empty($__a['difficulty'])]));
             $__ready = ! $__missing;
             $__tpl = e($__it['attrs']['template_text']);
             $__tpl = preg_replace('/\{\{\s*(\w+)\s*\}\}/u', '<code>$1</code>', $__tpl);
@@ -237,21 +251,17 @@
 
             @if($__st !== 'saved')
             <div class="qi-metaed">
-                @php $__curGrade = optional($topics->firstWhere('id', $__a['topic_id'] ?? null))->grade_id; @endphp
+                @php $__curGrade = $__a['grade_id'] ?? null; @endphp
                 <label>კლასი
-                    <select class="qi-gsel {{ $__curGrade ? '' : 'miss' }}" onchange="qiGrade(this)">
-                        <option value="">— ყველა —</option>
-                        @foreach($topics->pluck('grade')->filter()->unique('id')->sortBy('number') as $__g)<option value="{{ $__g->id }}" @selected($__curGrade == $__g->id)>{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
+                    <select name="grade_id" form="qiM{{ $__it['index'] }}" class="{{ $__curGrade ? '' : 'miss' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">— აირჩიე —</option>
+                        @foreach($grades as $__g)<option value="{{ $__g->id }}" @selected($__curGrade == $__g->id)>{{ $__g->name }}{{ $__g->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
                     </select>
                 </label>
                 <label class="grow">თემა
                     <select name="topic_id" form="qiM{{ $__it['index'] }}" class="{{ empty($__a['topic_id']) ? 'miss' : '' }}" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
                         <option value="">— აირჩიე —</option>
-                        @foreach($topics->groupBy(fn ($t) => $t->grade?->name ?? '—') as $__gn => $__gt)
-                        <optgroup label="{{ $__gn }}" data-g="{{ $__gt->first()->grade_id }}" @if($__curGrade && $__gt->first()->grade_id != $__curGrade) hidden disabled @endif>
-                            @foreach($__gt as $__t)<option value="{{ $__t->id }}" @selected(($__a['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}{{ $__t->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
-                        </optgroup>
-                        @endforeach
+                        @foreach($topics as $__t)<option value="{{ $__t->id }}" @selected(($__a['topic_id'] ?? null) == $__t->id)>{{ $__t->name }}{{ $__t->is_active ? '' : ' (გამორთული)' }}</option>@endforeach
                     </select>
                 </label>
                 <label>თემატიკა

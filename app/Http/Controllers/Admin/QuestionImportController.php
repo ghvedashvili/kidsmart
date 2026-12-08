@@ -24,7 +24,8 @@ class QuestionImportController extends Controller
             'questions' => $this->sessionQuestions()[1],
             'result'  => session('ks_qimport.result'),
             'defaults'=> session('ks_qimport.defaults', []),
-            'topics'  => \App\Models\Topic::with('grade')->orderBy('grade_id')->orderBy('sequence')->get(),
+            'topics'  => \App\Models\Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
+            'grades'  => \App\Models\Grade::orderBy('number')->get(),
             'themes'  => \App\Models\Theme::orderBy('name')->get(),
         ]);
     }
@@ -34,6 +35,7 @@ class QuestionImportController extends Controller
         $request->validate([
             'json' => 'nullable|string|max:500000',
             'file' => 'nullable|file|max:2048',
+            'default_grade_id' => 'nullable|integer|exists:grades,id',
             'default_topic_id' => 'nullable|integer|exists:topics,id',
             'default_theme_id' => 'nullable|integer|exists:themes,id',
         ]);
@@ -41,7 +43,7 @@ class QuestionImportController extends Controller
         if ($request->hasFile('file')) $json = (string) file_get_contents($request->file('file')->getRealPath());
         if (trim($json) === '') return back()->withErrors(['json' => 'ჩასვი JSON ან ატვირთე ფაილი.']);
 
-        $defaults = ['topic_id' => $request->input('default_topic_id'), 'theme_id' => $request->input('default_theme_id')];
+        $defaults = ['grade_id' => $request->input('default_grade_id'), 'topic_id' => $request->input('default_topic_id'), 'theme_id' => $request->input('default_theme_id')];
         $result = $svc->parse($json, $defaults);
         session(['ks_qimport.json' => $json, 'ks_qimport.result' => $result, 'ks_qimport.defaults' => $defaults]);
 
@@ -53,18 +55,21 @@ class QuestionImportController extends Controller
     {
         $request->validate([
             'text'             => 'required|string|max:100000',
+            'default_grade_id' => 'required|integer|exists:grades,id',
             'default_topic_id' => 'required|integer|exists:topics,id',
             'default_theme_id' => 'nullable|integer|exists:themes,id',
         ], [
             'text.required'             => 'ჩასვი ამოცანები.',
+            'default_grade_id.required' => 'აირჩიე კლასი — ოსტატს კლასისა და თემის გარეშე კითხვის შენახვა არ შეუძლია.',
             'default_topic_id.required' => 'აირჩიე თემა — ოსტატს კლასისა და თემის გარეშე კითხვის შენახვა არ შეუძლია.',
         ]);
+        $gradeId = (int) $request->input('default_grade_id');
         $topicId = (int) $request->input('default_topic_id');
         $themeId = $request->filled('default_theme_id') ? (int) $request->input('default_theme_id') : null;
 
-        $data = $draft->draft((string) $request->input('text'), $topicId, $themeId);
+        $data = $draft->draft((string) $request->input('text'), $topicId, $themeId, $gradeId);
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-        $defaults = ['topic_id' => $topicId, 'theme_id' => $themeId];
+        $defaults = ['grade_id' => $gradeId, 'topic_id' => $topicId, 'theme_id' => $themeId];
         $result = $data['questions']
             ? $svc->parse($json, $defaults)
             : ['items' => [], 'skipped' => $data['skipped'], 'fatal' => $data['skipped'] ? null : 'ამოცანები ვერ ამოვიცანი — თითოეული ცალკე აბზაცად ან „ამოცანა №1“ სათაურით ჩასვი.'];
@@ -136,6 +141,7 @@ class QuestionImportController extends Controller
     {
         $data = $request->validate([
             'index'      => 'required|integer|min:0',
+            'grade_id'   => 'nullable|integer|exists:grades,id',
             'topic_id'   => 'nullable|integer|exists:topics,id',
             'theme_id'   => 'nullable|integer|exists:themes,id',
             'difficulty' => 'nullable|integer|min:1|max:5',
@@ -148,7 +154,10 @@ class QuestionImportController extends Controller
         }
 
         $q = is_array($list[$i]) ? $list[$i] : [];
-        if (! empty($data['topic_id'])) { $q['topic_id'] = (int) $data['topic_id']; unset($q['topic'], $q['grade'], $q['grade_id']); }
+        // კლასი და თემა ცალ-ცალკე (თემები საერთოა)
+        if (! empty($data['grade_id'])) { $q['grade_id'] = (int) $data['grade_id']; unset($q['grade']); }
+        else { unset($q['grade_id'], $q['grade']); }
+        if (! empty($data['topic_id'])) { $q['topic_id'] = (int) $data['topic_id']; unset($q['topic']); }
         else { unset($q['topic_id'], $q['topic']); }
         if (! empty($data['theme_id'])) { $q['theme_id'] = (int) $data['theme_id']; unset($q['theme']); }
         else { unset($q['theme_id'], $q['theme']); }

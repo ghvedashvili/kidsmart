@@ -14,7 +14,7 @@
     $__bMine = \App\Models\QuestionTemplate::where('flagged_by', $__tu->id)->where('review_status', \App\Models\QuestionTemplate::REVIEW_FLAGGED)->count();
     // დასახარისხებელი კლასის კითხვები (თუ ასეთი კლასი ადმინს აქვს მონიშნული)
     $__sortN = \Illuminate\Support\Facades\Schema::hasColumn('grades', 'is_sorting')
-        ? \App\Models\QuestionTemplate::whereHas('topic.grade', fn ($g) => $g->where('is_sorting', true))->count() : 0;
+        ? \App\Models\QuestionTemplate::whereHas('grade', fn ($g) => $g->where('is_sorting', true))->count() : 0;
     $__sortOn = request()->routeIs('teacher.sort.*');
 @endphp
 <div class="ks-child-shell">

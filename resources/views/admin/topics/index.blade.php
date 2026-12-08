@@ -65,7 +65,7 @@
 
 <header class="ks-page-head">
     <div class="ks-page-title">
-        <span class="ks-eyebrow">რიგი განსაზღვრავს, რა თანმიმდევრობით ხვდება თემები ბავშვს</span>
+        <span class="ks-eyebrow">თემები საერთოა ყველა კლასისთვის · რიგი განსაზღვრავს, რა თანმიმდევრობით ხვდება თემები ბავშვს · ბავშვს უჩანს მხოლოდ ის თემა, რომელშიც მისი კლასის კითხვაა</span>
         <h1 class="ks-display ks-h1">თემები</h1>
     </div>
     <button type="button" class="ks-btn ks-btn-primary" onclick="openAddModal()">+ ახალი თემა</button>
@@ -85,19 +85,13 @@
             @endforeach
         </select>
     </div>
-    <button type="button" class="ks-btn ks-btn-ghost" id="moveBtn" style="display:none;" onclick="openMoveModal()">სხვა კლასში კოპირება</button>
     <span class="ks-muted" style="margin-left:auto;font-size:13px;">ნაჩვენებია: <b id="topicCount">{{ $topics->count() }}</b> თემა</span>
 </div>
 
 <div class="topics-list">
-        @php $lastGrade = null; @endphp
         @forelse($topics as $topic)
-            @if($lastGrade !== $topic->grade_id)
-                @if($lastGrade !== null)<div style="height:4px;"></div>@endif
-                <div class="grade-group grade-hdr" data-grade="{{ $topic->grade_id }}">{{ $topic->grade->name }}</div>
-                @php $lastGrade = $topic->grade_id; @endphp
-            @endif
-            <div class="row topic-row" id="topic-row-{{ $topic->id }}" data-grade="{{ $topic->grade_id }}" style="flex-direction:column;align-items:stretch;gap:0;{{ $topic->is_active ? '' : 'opacity:0.5;' }}">
+            @php $__byGrade = $topic->questionTemplates->groupBy('grade_id'); @endphp
+            <div class="row topic-row" id="topic-row-{{ $topic->id }}" data-grades=",{{ $__byGrade->keys()->implode(',') }}," style="flex-direction:column;align-items:stretch;gap:0;{{ $topic->is_active ? '' : 'opacity:0.5;' }}">
                 <div style="display:flex;align-items:center;gap:4px;">
                     <div class="row-view" style="flex:1;">
                         <span>{{ $topic->name }}</span>
@@ -107,6 +101,9 @@
                         @unless($topic->is_active)
                         <span class="badge" style="color:#b91c1c;border-color:#fecaca;">⏸ გაჩერებული</span>
                         @endunless
+                        @foreach($__byGrade as $__gid => $__list)
+                        <span class="badge" title="ამ კლასის კითხვები">{{ $__list->first()->grade?->name ?? '—' }}: {{ $__list->count() }}</span>
+                        @endforeach
                         @if($topic->question_templates_count)
                         <button type="button" class="badge-btn" onclick="toggleTplPanel({{ $topic->id }})">{{ $topic->question_templates_count }} შაბლონი</button>
                         @else
@@ -131,11 +128,6 @@
                     <div class="row-edit" style="flex:1;">
                         <form method="POST" action="{{ route('admin.topics.update', $topic) }}" style="display:flex;gap:6px;flex:1;align-items:center;">
                             @csrf @method('PUT')
-                            <select name="grade_id" class="fc-inline" required>
-                                @foreach($grades as $grade)
-                                <option value="{{ $grade->id }}" {{ $topic->grade_id == $grade->id ? 'selected' : '' }}>{{ $grade->name }}</option>
-                                @endforeach
-                            </select>
                             <input type="text" name="name" class="fc-inline" style="flex:1;" value="{{ $topic->name }}" required maxlength="100">
                             <input type="number" name="sequence" class="fc-inline" style="width:56px;" min="1" placeholder="—" value="{{ $topic->sequence }}" title="მიმდევრობა">
                             <button type="submit" class="btn-save">შენახვა</button>
@@ -182,6 +174,7 @@
                         @if($tpl->theme)
                         <span class="tpl-tag" style="color:#C24A0A;border-color:#FFD9BF;">{{ $tpl->theme->icon ?? '' }} {{ $tpl->theme->name }}</span>
                         @endif
+                        <span class="tpl-tag">{{ $tpl->grade?->name ?? '—' }}</span>
                         <span class="tpl-tag">დ{{ $tpl->difficulty }}</span>
                         @if(!$tpl->is_active)<span class="tpl-tag" style="color:#b91c1c;border-color:#fecaca;">გაჩერ.</span>@endif
                         <a href="{{ route('admin.questions.edit', $tpl) }}" class="tpl-edit">✎</a>
@@ -201,15 +194,9 @@
         <div class="tp-title">ახალი თემა</div>
         <form method="POST" action="{{ route('admin.topics.store') }}">
             @csrf
-            <div class="tp-lbl">კლასი</div>
-            <select name="grade_id" class="tp-fc" required>
-                <option value="">— კლასი —</option>
-                @foreach($grades as $grade)
-                <option value="{{ $grade->id }}" {{ old('grade_id') == $grade->id ? 'selected' : '' }}>{{ $grade->name }}</option>
-                @endforeach
-            </select>
             <div class="tp-lbl">თემის სახელი</div>
             <input type="text" name="name" id="tpNameInput" class="tp-fc" placeholder="მაგ: გამრავლება" maxlength="100" required value="{{ old('name') }}">
+            @error('name')<div style="color:#b91c1c;font-size:13px;font-weight:700;margin-top:4px;">{{ $message }}</div>@enderror
             <div class="tp-lbl">მიმდევრობა <span style="text-transform:none;letter-spacing:0;color:#8A8078;">(სურვილისამებრ — ტესტში რიგითობის პრიორიტეტი)</span></div>
             <input type="number" name="sequence" class="tp-fc" min="1" placeholder="— შემთხვევითი რიგი —" value="{{ old('sequence') }}">
             <div class="tp-actions">
@@ -220,59 +207,16 @@
     </div>
 </div>
 
-{{-- Move modal --}}
-<div class="mv-overlay" id="mvOverlay" onclick="mvOverlayClick(event)">
-    <div class="mv-box">
-        <div class="mv-head">კოპირება — <span id="mvGradeName"></span></div>
-
-        <form method="POST" action="{{ route('admin.topics.move') }}" id="mvForm">
-            @csrf
-            <input type="hidden" name="target_grade_id" id="mvTargetInput">
-
-            <div class="mv-lbl">სამიზნე კლასი</div>
-            <select id="mvTargetGrade" class="mv-fc" onchange="onTargetGradeChange(this.value)">
-                <option value="">— კლასი —</option>
-            </select>
-
-            <div class="mv-topics-hdr">
-                <div class="mv-lbl" style="margin-bottom:0;">თემები</div>
-                <button type="button" class="mv-select-all" onclick="selectAllActive()">ყველა აქტიური ✓</button>
-            </div>
-            <div class="mv-list" id="mvList"></div>
-
-            <div class="mv-foot">
-                <button type="submit" class="mv-btn-go" id="mvSubmitBtn" disabled>⎘ კოპირება</button>
-                <button type="button" class="mv-btn-x" onclick="closeMoveModal()">გაუქმება</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <script>
-const _topics = @json($topicsJson);
-const _grades = @json($gradesJson);
-const _namesByGrade = @json($namesByGrade);
-
-let _sourceGradeId = null;
-
-// ── Grade filter
+// ── კლასის ფილტრი: თემა ჩანს, თუ მასში ამ კლასის კითხვა არის
 function filterGrade(gradeId) {
-    const rows    = document.querySelectorAll('.topic-row');
-    const headers = document.querySelectorAll('.grade-hdr');
-    let visible   = 0;
-    rows.forEach(r => {
-        const show = !gradeId || r.dataset.grade === gradeId;
+    let visible = 0;
+    document.querySelectorAll('.topic-row').forEach(r => {
+        const show = !gradeId || (r.dataset.grades || '').includes(',' + gradeId + ',');
         r.style.display = show ? '' : 'none';
         if (show) visible++;
     });
-    headers.forEach(h => {
-        h.style.display = (!gradeId || h.dataset.grade === gradeId) ? '' : 'none';
-    });
     document.getElementById('topicCount').textContent = visible;
-
-    const moveBtn = document.getElementById('moveBtn');
-    moveBtn.style.display = gradeId ? '' : 'none';
-    _sourceGradeId = gradeId || null;
 }
 
 // ── Inline edit
@@ -316,79 +260,12 @@ function openAddModal() {
 function closeAddModal() { document.getElementById('tpOverlay').classList.remove('open'); }
 function tpOverlayClick(e) { if (e.target === document.getElementById('tpOverlay')) closeAddModal(); }
 
-// ── Move modal
-function openMoveModal() {
-    if (!_sourceGradeId) return;
-    const grade = _grades.find(g => String(g.id) === String(_sourceGradeId));
-    document.getElementById('mvGradeName').textContent = grade ? grade.name : '';
-
-    // populate target grade dropdown (exclude source)
-    const sel = document.getElementById('mvTargetGrade');
-    sel.innerHTML = '<option value="">— კლასი —</option>';
-    _grades.forEach(g => {
-        if (String(g.id) !== String(_sourceGradeId)) {
-            sel.add(new Option(g.name, g.id));
-        }
-    });
-    document.getElementById('mvTargetInput').value = '';
-
-    buildMvList('');
-    document.getElementById('mvOverlay').classList.add('open');
-}
-function closeMoveModal() { document.getElementById('mvOverlay').classList.remove('open'); }
-function mvOverlayClick(e) { if (e.target === document.getElementById('mvOverlay')) closeMoveModal(); }
-
-function onTargetGradeChange(val) {
-    document.getElementById('mvTargetInput').value = val;
-    buildMvList(val);
-}
-
-function buildMvList(targetGradeId) {
-    const list = document.getElementById('mvList');
-    const sourceTopics = _topics.filter(t => String(t.grade_id) === String(_sourceGradeId));
-
-    const targetNames = targetGradeId
-        ? (_namesByGrade[targetGradeId] || []).map(n => n.toLowerCase().trim())
-        : [];
-
-    list.innerHTML = '';
-    sourceTopics.forEach(t => {
-        const noTemplates  = t.count === 0;
-        const nameConflict = targetGradeId && targetNames.includes(t.name.toLowerCase().trim());
-        const inactive     = noTemplates || nameConflict;
-        const reason       = noTemplates ? 'შაბლონი არ არის' : nameConflict ? 'სახელი არსებობს' : '';
-
-        const row = document.createElement('div');
-        row.className = 'mv-row' + (inactive ? ' inactive' : '');
-        row.innerHTML =
-            '<input type="checkbox" name="topic_ids[]" value="' + t.id + '"' +
-            (inactive ? ' disabled' : '') + ' class="mv-chk" onchange="updateMvBtn()">' +
-            '<span class="mv-name">' + escHtml(t.name) + '</span>' +
-            '<span class="mv-cnt">' + t.count + ' შაბლ.</span>' +
-            (reason ? '<span class="mv-reason">' + escHtml(reason) + '</span>' : '');
-        list.appendChild(row);
-    });
-
-    updateMvBtn();
-}
-
-function selectAllActive() {
-    document.querySelectorAll('.mv-chk:not(:disabled)').forEach(c => c.checked = true);
-    updateMvBtn();
-}
-
-function updateMvBtn() {
-    const anyChecked = document.querySelectorAll('.mv-chk:checked').length > 0;
-    const hasTarget  = document.getElementById('mvTargetInput').value !== '';
-    document.getElementById('mvSubmitBtn').disabled = !(anyChecked && hasTarget);
-}
-
 function escHtml(s) {
     return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeAddModal(); closeMoveModal(); }
+    if (e.key === 'Escape') { closeAddModal(); }
 });
 
 @if($errors->any()) openAddModal(); @endif
