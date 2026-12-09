@@ -176,6 +176,7 @@
 
 
     @include('child.partials.fox-path')
+    @include('partials.ks-explain')
     {{-- მელიას ბილიკი: 5 ქვა; ყოველ პასუხზე მელია ხტება, 5 კითხვის შემდეგ ფონი იცვლება (7 სცენა) --}}
     <div class="fp" id="pPath" style="margin:12px 0 4px;"></div>
 
@@ -633,6 +634,16 @@ function showFeedback(data) {
         pSeg[pIdx] = 'miss'; pIdx++; pDraw();
         pPath.cheer(pIdx >= 5 ? '5 კითხვა გავიარეთ! 🎉' : KS_SOFT[Math.floor(Math.random() * KS_SOFT.length)]);
         fb.innerHTML = '<div class="fb-in"><div class="fb-t"><b>' + (right || 'თითქმის! 😊') + '</b><span>შემდეგზე აუცილებლად გამოგივა!</span></div></div>';
+    }
+
+    // 🦊 მელას ახსნა: ღილაკი ყოველთვის, შეცდომისას — ავტომატურად იხსნება
+    if (currentQ && currentQ.explain && window.KSExplain) {
+        const q = currentQ, xb = document.createElement('button');
+        xb.type = 'button'; xb.className = 'kx-open'; xb.textContent = '🦊 მელა აგიხსნის';
+        const openX = () => KSExplain.open(Object.assign({ question: q.question }, q.explain));
+        xb.addEventListener('click', openX);
+        (fb.querySelector('.fb-t') || fb).appendChild(xb);
+        if (!data.correct) setTimeout(() => { if (currentQ === q) openX(); }, 1200);
     }
 
     document.getElementById('nextBtn').style.display = 'block';

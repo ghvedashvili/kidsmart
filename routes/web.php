@@ -293,6 +293,15 @@ Route::middleware(['auth', 'admin', 'role.permission'])->group(function () {
     // სარეზერვო ასლები (მხოლოდ ადმინი)
     Route::get('/admin/placements',               [\App\Http\Controllers\Admin\PlacementAdminController::class, 'index'])->name('admin.placements.index');
     Route::get('/admin/placements/{placement}',   [\App\Http\Controllers\Admin\PlacementAdminController::class, 'show'])->name('admin.placements.show');
+    // კითხვების ახსნები (მელას ანიმაცია) — მხოლოდ ადმინი
+    Route::get('/admin/explanations',                         [\App\Http\Controllers\Admin\ExplanationController::class, 'index'])->name('admin.explanations.index');
+    Route::get('/admin/explanations/create',                  [\App\Http\Controllers\Admin\ExplanationController::class, 'create'])->name('admin.explanations.create');
+    Route::post('/admin/explanations',                        [\App\Http\Controllers\Admin\ExplanationController::class, 'store'])->name('admin.explanations.store');
+    Route::post('/admin/explanations/preview',                [\App\Http\Controllers\Admin\ExplanationController::class, 'preview'])->name('admin.explanations.preview');
+    Route::get('/admin/explanations/{explanation}/edit',      [\App\Http\Controllers\Admin\ExplanationController::class, 'edit'])->name('admin.explanations.edit');
+    Route::put('/admin/explanations/{explanation}',           [\App\Http\Controllers\Admin\ExplanationController::class, 'update'])->name('admin.explanations.update');
+    Route::patch('/admin/explanations/{explanation}/toggle',  [\App\Http\Controllers\Admin\ExplanationController::class, 'toggle'])->name('admin.explanations.toggle');
+    Route::delete('/admin/explanations/{explanation}',        [\App\Http\Controllers\Admin\ExplanationController::class, 'destroy'])->name('admin.explanations.destroy');
     Route::get('/admin/backups',                  [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('admin.backups.index');
     Route::post('/admin/backups',                 [\App\Http\Controllers\Admin\BackupController::class, 'store'])->name('admin.backups.store');
     Route::get('/admin/backups/{file}',           [\App\Http\Controllers\Admin\BackupController::class, 'download'])->name('admin.backups.download')->where('file', '[A-Za-z0-9_.-]+');

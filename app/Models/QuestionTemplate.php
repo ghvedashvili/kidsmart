@@ -569,6 +569,7 @@ class QuestionTemplate extends Model
             'hint_text'      => $hint,
             'options'        => $options,
             'correct_answer' => $correct,
+            'vars'           => $vars, // ახსნის ანიმაციისთვის (QuestionExplanation)
         ];
     }
 
@@ -1032,7 +1033,7 @@ class QuestionTemplate extends Model
         $hint = trim(preg_replace('/\{\{\w+\}\}/', '?', $hintRaw)) ?: null;
 
         return array_merge(
-            ['question_text' => $text, 'hint_text' => $hint],
+            ['question_text' => $text, 'hint_text' => $hint, 'vars' => $vars], // vars — ახსნის ანიმაციისთვის
             $this->buildMcOptions($correct, $numVars)
         );
     }
@@ -1255,7 +1256,7 @@ class QuestionTemplate extends Model
         $hint = $this->hint_text ?: null;
 
         return array_merge(
-            ['question_text' => $text, 'hint_text' => $hint],
+            ['question_text' => $text, 'hint_text' => $hint, 'vars' => $values], // vars — ახსნის ანიმაციისთვის
             $this->buildMcOptions($answer, $values)
         );
     }

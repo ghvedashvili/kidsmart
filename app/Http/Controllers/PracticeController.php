@@ -180,6 +180,7 @@ class PracticeController extends Controller
         }
 
         $item = [
+            'template_id'    => $template->id,
             'question_type' => $template->question_type ?? 'multiple_choice',
             'topic_id'       => $topic->id,
             'topic_name'     => $topic->name,
@@ -259,6 +260,8 @@ class PracticeController extends Controller
             'question' => $generated['question_text'],
             'options'  => $generated['options'],
             'hint'     => $generated['hint_text'] ?? null,
+            // 🦊 მელას ახსნა (ადმინში კითხვის id-ზე მიბმული) — იმავე რიცხვებით, რაც ბავშვს შეხვდა
+            'explain'  => \App\Models\QuestionExplanation::forTemplate($item['template_id'] ?? null, $generated['vars'] ?? null),
         ], $meta);
     }
 
