@@ -26,6 +26,11 @@
     .ksn { position: fixed; right: 18px; bottom: 18px; z-index: 1040; font-family: var(--ks-font, inherit); }
     .ksn-tab { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 10px 16px; background: #2B2622; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(43, 38, 34, .25); position: relative; }
     .ksn-tab:hover { background: #E2590F; }
+    .ksn-tab, .ksn-head { touch-action: none; cursor: grab; user-select: none; }
+    .ksn.dragging .ksn-tab, .ksn.dragging .ksn-head { cursor: grabbing; }
+    .ksn.dragging { transition: none; }
+    .ksn.dragging .ksn-tab, .ksn.dragging .ksn-panel { box-shadow: 0 18px 44px rgba(43, 38, 34, .35); }
+    .ksn-head .ksn-x { cursor: pointer; }
     .ksn-tab:focus-visible { outline: 3px solid #FFC49A; outline-offset: 2px; }
     .ksn-dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #E2590F; }
     .ksn-panel { display: none; width: min(400px, calc(100vw - 24px)); height: min(60vh, 560px); background: #fff; border: 1px solid #ECE9E4; border-radius: 18px; box-shadow: 0 16px 48px rgba(43, 38, 34, .22); flex-direction: column; overflow: hidden; }
@@ -58,6 +63,7 @@
     function setOpen(open) {
         box.classList.toggle('open', open);
         openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        place(); // გაშლილი ფანჯარა ეკრანზე დაეტიოს
         post(@json(route('admin.notes.toggle')), { open: open ? 1 : 0 });
         if (open) setTimeout(function () { body.focus(); }, 30); else openBtn.focus();
     }
@@ -80,6 +86,55 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(timer); save(); }
         if (e.key === 'Escape') { save(); setOpen(false); }
     });
+    // ── გადათრევა: ღილაკი და გახსნილი ფანჯრის თავი თრევით გადაიტანება; ადგილი ამ ბრაუზერში ინახება.
+    //    ორჯერ დაწკაპუნება ფანჯრის თავზე — ისევ ქვედა მარჯვენა კუთხეში.
+    var POS_KEY = 'ksn-pos', pos = null, drag = null, justDragged = false;
+    try { pos = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) { pos = null; }
+    function place() {
+        if (!pos) { box.style.left = box.style.top = ''; box.style.right = box.style.bottom = ''; return; }
+        var w = box.offsetWidth, h = box.offsetHeight, m = 8;
+        box.style.right = 'auto'; box.style.bottom = 'auto';
+        box.style.left = Math.max(m, Math.min(pos.x, window.innerWidth - w - m)) + 'px';
+        box.style.top = Math.max(m, Math.min(pos.y, window.innerHeight - h - m)) + 'px';
+    }
+    function startDrag(e) {
+        if (e.button !== 0 || e.target.closest('.ksn-x')) return;
+        var r = box.getBoundingClientRect();
+        drag = { sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, moved: false, el: e.currentTarget, id: e.pointerId };
+    }
+    function moveDrag(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return; // პატარა მოძრაობა — ჯერ ისევ დაწკაპუნებაა
+        if (!drag.moved) { drag.moved = true; box.classList.add('dragging'); }
+        pos = { x: drag.x + dx, y: drag.y + dy }; place();
+        e.preventDefault();
+    }
+    function endDrag(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (drag.moved) {
+            var r = box.getBoundingClientRect(); pos = { x: r.left, y: r.top };
+            try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (er) {}
+            justDragged = true; setTimeout(function () { justDragged = false; }, 0);
+        }
+        box.classList.remove('dragging'); drag = null;
+    }
+    [openBtn, box.querySelector('.ksn-head')].forEach(function (el) {
+        el.addEventListener('pointerdown', startDrag);
+    });
+    // მოძრაობას მთელ გვერდზე ვუსმენთ — სწრაფი თრევისას მაუსი ღილაკს „გაუსწრებს“
+    document.addEventListener('pointermove', moveDrag);
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+    // თრევის შემდეგ ღილაკი არ გაიხსნას
+    openBtn.addEventListener('click', function (e) { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    box.querySelector('.ksn-head').addEventListener('dblclick', function (e) {
+        if (e.target.closest('.ksn-x')) return;
+        pos = null; try { localStorage.removeItem(POS_KEY); } catch (er) {} place();
+    });
+    window.addEventListener('resize', place);
+    place();
+
     // გვერდიდან გასვლისას შეუნახავი ტექსტი არ დაიკარგოს
     window.addEventListener('pagehide', function () { save(true); });
 })();
