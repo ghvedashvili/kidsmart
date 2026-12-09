@@ -673,11 +673,16 @@
                             </label>
                             <div style="background:#FFF8F1;border:1px dashed #FFC49A;border-radius:6px;padding:8px 10px;margin-bottom:10px;">
                                 <div style="font-size:0.72rem;font-weight:800;color:#C24A0A;margin-bottom:4px;">პასუხის პირობა</div>
-                                <div style="font-size:0.64rem;color:#6B625A;margin-bottom:6px;">ქვემოთ „პირობებში“ გამოიყენეთ <b>ANS</b> — ბავშვის პასუხი (რაც □-ის ადგილასაა) ან <b>RES</b> — გამოსახულების შედეგი. მაგ. <code>ANS &gt; 10</code>, <code>ANS &lt;= 50</code>.</div>
-                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','>','10')">+ პასუხი მეტია…</button>
-                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','<','100')">+ პასუხი ნაკლებია…</button>
-                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('RES','<=','100')">+ შედეგი ≤ …</button>
+                                <div style="font-size:0.64rem;color:#6B625A;margin-bottom:6px;">ქვემოთ „პირობებში“ გამოიყენეთ <b>ANS</b> — ბავშვის პასუხი (რაც □-ის ადგილასაა) ან <b>RES</b> — ტოლობის მხარის მნიშვნელობა (მარცხენა და მარჯვენა მხარე ყოველთვის ტოლია, ამიტომ RES ორივეს ნიშნავს). მაგ. <code>ANS &gt; 10</code>, <code>RES &lt;= 50</code>.</div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                    <span style="font-size:0.64rem;font-weight:800;color:#8A8078;">პასუხი:</span>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','>','10')">+ მეტია…</button>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','<','100')">+ ნაკლებია…</button>
+                                </div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+                                    <span style="font-size:0.64rem;font-weight:800;color:#8A8078;">ტოლობის მხარე (მარცხენა = მარჯვენა):</span>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('RES','>','20')">+ მეტია…</button>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('RES','<','100')">+ ნაკლებია…</button>
                                 </div>
                             </div>
                             <button type="button" class="nc-add" onclick="applyAutoBuild()">⚡ ცვლადების შექმნა</button>
@@ -705,7 +710,7 @@
 
                     <div class="lbl" style="margin-top:10px;">პირობები <span style="color:#8A8078;font-size:0.6rem;">(სურვილისამებრ)</span></div>
                     <div class="hint" style="margin-bottom:6px;">ორივე მხარეს შეიძლება გამოთქმა, ფუნქციების ჩათვლით: <code style="background:#F1EFEB;padding:1px 5px;border-radius:2px;">N1 &gt; N2+N3</code> &nbsp;·&nbsp; <code style="background:#F1EFEB;padding:1px 5px;border-radius:2px;">round(N1/2) &gt;= N2</code></div>
-                    <div class="hint" id="autoCondHint" style="display:none;margin-bottom:6px;color:#C24A0A;">⚡ ავტომატურ კონსტრუქტორში: <b>ANS</b> = ბავშვის პასუხი (□), <b>RES</b> = გამოსახულების შედეგი. ჩიპზე დაჭერით ჩაისმება მონიშნულ ველში.</div>
+                    <div class="hint" id="autoCondHint" style="display:none;margin-bottom:6px;color:#C24A0A;">⚡ ავტომატურ კონსტრუქტორში: <b>ANS</b> = ბავშვის პასუხი (□), <b>RES</b> = ტოლობის მხარის მნიშვნელობა (მარცხენა = მარჯვენა). ჩიპზე დაჭერით ჩაისმება მონიშნულ ველში.</div>
                     <div id="condChips" class="cond-chips" style="display:none;"></div>
                     <div id="condRows"></div>
                     <button type="button" class="nc-add" id="addCondBtn" onclick="addCond()" style="display:none;">+ პირობის დამატება</button>
@@ -2739,7 +2744,7 @@ function renderConds() {
     chipBar.innerHTML = '';
     const _autoOn = (document.getElementById('autoBuildEnabled') || {}).checked;
     if (_autoOn) {
-        [['ANS', 'პასუხი — რაც □-ის ადგილასაა'], ['RES', 'შედეგი — გამოსახულების მნიშვნელობა']].forEach(([n, t]) => {
+        [['ANS', 'პასუხი — რაც □-ის ადგილასაა'], ['RES', 'ტოლობის მხარე — მარცხენა = მარჯვენა მხარის მნიშვნელობა']].forEach(([n, t]) => {
             const c = document.createElement('span');
             c.className = 'cond-chip'; c.textContent = n; c.title = t;
             c.style.background = '#FFF3EA'; c.style.borderColor = '#FFC49A'; c.style.color = '#C24A0A';
