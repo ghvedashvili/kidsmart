@@ -112,7 +112,8 @@
     </div>
 </div>
 
-{{-- Pull-to-refresh (mobile) --}}
+{{-- Pull-to-refresh (mobile) — თამაშის გვერდებზე გამორთულია, რომ ქვემოთ გასმამ თამაში არ განაახლოს --}}
+@unless(request()->routeIs('games.*') && ! request()->routeIs('games.index'))
 <style>
 #ptr-indicator {
     position: fixed; top: 0; left: 50%; z-index: 9998;
@@ -186,6 +187,7 @@
     window.addEventListener('touchcancel', reset, { passive: true });
 })();
 </script>
+@endunless
 
 {{-- PWA Modal --}}
 <style>
