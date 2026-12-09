@@ -17,8 +17,23 @@ class QuestionTemplateController extends Controller
     /** Upper bound for one "export all filtered" PDF — generating is per-row work. */
     public const PDF_MAX = 1000;
 
+    /** სიის ფილტრები სესიაში — რედაქტირებიდან დაბრუნებისას იგივე ფილტრი/გვერდი დაგხვდეს */
+    private const LIST_QUERY_KEY = 'admin.questions.list_query';
+
     public function index(Request $request)
     {
+        if ($request->boolean('clear')) {
+            session()->forget(self::LIST_QUERY_KEY);
+            return redirect()->route('admin.questions.index');
+        }
+        $qs = array_filter($request->query(), fn ($v) => $v !== null && $v !== '');
+        if (! $qs && ($saved = session(self::LIST_QUERY_KEY))) {
+            // ცარიელი მისამართი (მენიუდან, „← კითხვები“, შენახვის შემდეგ) — ბოლო ფილტრი აღდგება
+            return redirect()->to(route('admin.questions.index') . '?' . http_build_query($saved));
+        }
+        // „წაშლილები“/„ძველი სია“ არ ვინახავთ — მათი გამორთვის ბმული ცარიელ მისამართზე მიდის და უკან არ უნდა დაგვაბრუნოს
+        session([self::LIST_QUERY_KEY => \Illuminate\Support\Arr::except($qs, ['trashed', 'flat'])]);
+
         $showTrashed = $request->boolean('trashed');
 
         $query = $this->filteredQuery($request, $showTrashed)->with('topic', 'grade', 'theme', 'group');
@@ -247,7 +262,8 @@ class QuestionTemplateController extends Controller
     public function update(Request $request, QuestionTemplate $question)
     {
         $question->update($this->validated($request));
-        return redirect()->route('admin.questions.index')->with('success', 'განახლდა');
+        // სიაში ბოლო ფილტრით ვბრუნდებით და რედაქტირებულ კითხვასთან ვჩერდებით
+        return redirect()->route('admin.questions.index')->with('success', "განახლდა (#{$question->id})")->withFragment('q-' . $question->id);
     }
 
     public function exportPdf(Request $request)

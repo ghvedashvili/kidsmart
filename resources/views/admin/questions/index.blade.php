@@ -64,6 +64,39 @@
     .q-tab.active { border-color: #E2590F; color: #fff; background: #E2590F; }
     .q-group-member + .q-group-member { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ECE9E4; }
     .msg { font-size: .88rem; font-weight: 700; color: #1E7A45; background: #E8F7EE; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; }
+    .qf { position: sticky; top: 8px; z-index: 30; background: #fff; border: 1.5px solid #ECE9E4; border-radius: 18px; padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px rgba(60,40,20,.06); }
+    .qf-top { display: flex; gap: 8px; flex-wrap: wrap; }
+    .qf-search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; background: #F7F5F2; border: 1.5px solid #ECE9E4; border-radius: 12px; padding: 0 12px; margin: 0; min-height: 42px; }
+    .qf-search:focus-within { border-color: #F07A2E; background: #fff; }
+    .qf-search i { color: #8A8078; }
+    .qf-search input { flex: 1; border: 0; background: transparent; outline: none; font-family: inherit; font-size: .9rem; min-width: 0; }
+    .qf-sel { flex: 0 1 220px; border: 1.5px solid #ECE9E4; border-radius: 12px; padding: 0 10px; min-height: 42px; font-family: inherit; font-size: .86rem; font-weight: 700; color: #4F473F; background: #fff; }
+    .qf-sel.on { border-color: #E2590F; background: #FFF3EA; color: #C24A0A; }
+    .qf-go { border: 0; border-radius: 12px; width: 44px; min-height: 42px; background: #2B2622; color: #fff; cursor: pointer; }
+    .qf-go:hover { background: #E2590F; }
+    .qf-row { display: flex; align-items: center; gap: 10px; }
+    .qf-lbl { flex: 0 0 54px; font-size: .72rem; font-weight: 800; color: #8A8078; letter-spacing: .03em; }
+    .qf-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .qf-pill { flex: 0 0 auto; border: 1.5px solid #E6E2DC; background: #fff; color: #4F473F; border-radius: 999px; padding: 5px 13px; font-family: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .qf-pill.lv { min-width: 38px; }
+    .qf-pill:hover { border-color: #F07A2E; color: #C24A0A; }
+    .qf-pill.on { background: #E2590F; border-color: #E2590F; color: #fff; }
+    .qf-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px dashed #ECE9E4; padding-top: 8px; }
+    .qf-count { font-size: .82rem; color: #6B625A; margin-right: 4px; }
+    .qf-count b { color: #2B2622; }
+    .qf-chip { border: 0; background: #FFF3EA; color: #C24A0A; border-radius: 999px; padding: 4px 10px; font-family: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
+    .qf-chip:hover { background: #FFE3CC; }
+    .qf-clear { margin-left: auto; font-size: .78rem; font-weight: 700; color: #6B625A; text-decoration: none; }
+    .qf-clear:hover { color: #C24A0A; }
+    .q-row { scroll-margin-top: 230px; }
+    .q-row:target { border-color: #E2590F; box-shadow: 0 0 0 3px rgba(226,89,15,.18); }
+    @media (max-width: 640px) {
+        .qf { position: static; padding: 10px; }
+        .qf-sel { flex: 1 1 140px; }
+        .qf-row { flex-direction: column; align-items: stretch; gap: 4px; }
+        .qf-lbl { flex: none; }
+        .qf-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+    }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; background: #fff; border: 1.5px solid #ECE9E4; border-radius: 18px; padding: 12px; }
     .filters .clear-link { color: #6B625A; font-size: .82rem; font-weight: 700; text-decoration: none; padding: 9px 4px; }
     .filters .clear-link:hover { color: #C24A0A; }
@@ -196,45 +229,95 @@
         </div>
     </div>
 
-    <form method="GET" class="filters" id="filterForm">
-        <input type="text" name="search" class="fc" placeholder="🔍 ძებნა — ტექსტი, ფორმულა ან ID (#123)..."
-            value="{{ $filters['search'] ?? '' }}" style="min-width:220px;">
-        <select name="grade_id" class="fc" id="gradeFilter" onchange="this.form.submit()">
-            <option value="">ყველა კლასი</option>
-            @foreach($grades as $grade)
-            <option value="{{ $grade->id }}" {{ ($filters['grade_id'] ?? '') == $grade->id ? 'selected' : '' }}>
-                {{ $grade->name }}
-            </option>
+    @php
+        $__lvl  = (string) ($filters['difficulty'] ?? '');
+        $__grd  = (string) ($filters['grade_id'] ?? '');
+        $__keep = array_filter(['flat' => request('flat'), 'trashed' => request('trashed')]);
+        $__chips = [];
+        if ($__grd !== '')                       $__chips['grade_id']   = optional($grades->firstWhere('id', (int) $__grd))->name;
+        if (($filters['topic_id'] ?? '') !== '') $__chips['topic_id']   = '📘 ' . optional($topics->firstWhere('id', (int) $filters['topic_id']))->name;
+        if (($filters['theme_id'] ?? '') !== '') $__chips['theme_id']   = '🎨 ' . optional($themes->firstWhere('id', (int) $filters['theme_id']))->name;
+        if ($__lvl !== '')                       $__chips['difficulty'] = $__lvl === 'olympiad' ? '🏆 ოლიმპიადა' : 'დონე ' . $__lvl;
+        if (($filters['search'] ?? '') !== '')   $__chips['search']     = '🔍 „' . $filters['search'] . '“';
+    @endphp
+    {{-- ფილტრები: ყოველი ცვლილება მაშინვე ფილტრავს; ბოლო ფილტრი სესიაში ინახება (რედაქტირებიდან დაბრუნებისას აღდგება) --}}
+    <form method="GET" class="qf" id="filterForm">
+        @foreach($__keep as $__k => $__v)<input type="hidden" name="{{ $__k }}" value="{{ $__v }}">@endforeach
+        <input type="hidden" name="f" value="1">{{-- ფორმიდან მოსულია: ცარიელი ფილტრიც შეინახოს („ყველა“) --}}
+        <input type="hidden" name="grade_id" id="qfGrade" value="{{ $__grd }}">
+        <input type="hidden" name="difficulty" id="qfLevel" value="{{ $__lvl }}">
+        <div class="qf-top">
+            <label class="qf-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text" name="search" id="qfSearch" placeholder="ძებნა — ტექსტი, ფორმულა ან ID (#123)" value="{{ $filters['search'] ?? '' }}" autocomplete="off">
+            </label>
+            <select name="topic_id" class="qf-sel {{ ($filters['topic_id'] ?? '') !== '' ? 'on' : '' }}" id="topicFilter">
+                <option value="">📘 ყველა თემა</option>
+                @foreach($topics as $topic)
+                <option value="{{ $topic->id }}" @selected(($filters['topic_id'] ?? '') == $topic->id)>{{ $topic->name }}</option>
+                @endforeach
+            </select>
+            <select name="theme_id" class="qf-sel {{ ($filters['theme_id'] ?? '') !== '' ? 'on' : '' }}">
+                <option value="">🎨 ყველა თემატიკა</option>
+                @foreach($themes as $theme)
+                <option value="{{ $theme->id }}" @selected(($filters['theme_id'] ?? '') == $theme->id)>{{ $theme->icon ?? '' }} {{ $theme->name }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="qf-go" title="ძებნა (Enter)"><i class="bi bi-search"></i></button>
+        </div>
+        <div class="qf-row">
+            <span class="qf-lbl">კლასი</span>
+            <div class="qf-pills" id="gradeFilter">
+                <button type="button" class="qf-pill {{ $__grd === '' ? 'on' : '' }}" data-set="qfGrade" data-v="">ყველა</button>
+                @foreach($grades as $grade)
+                <button type="button" class="qf-pill {{ $__grd === (string) $grade->id ? 'on' : '' }}" data-set="qfGrade" data-v="{{ $grade->id }}">{{ $grade->name }}</button>
+                @endforeach
+            </div>
+        </div>
+        <div class="qf-row">
+            <span class="qf-lbl">დონე</span>
+            <div class="qf-pills">
+                <button type="button" class="qf-pill {{ $__lvl === '' ? 'on' : '' }}" data-set="qfLevel" data-v="">ყველა</button>
+                @for($i = 1; $i <= 5; $i++)
+                <button type="button" class="qf-pill lv {{ $__lvl === (string) $i ? 'on' : '' }}" data-set="qfLevel" data-v="{{ $i }}">{{ $i }}</button>
+                @endfor
+                <button type="button" class="qf-pill {{ $__lvl === 'olympiad' ? 'on' : '' }}" data-set="qfLevel" data-v="olympiad">🏆 ოლიმპიადა</button>
+            </div>
+        </div>
+        <div class="qf-foot">
+            <span class="qf-count"><b>{{ $templates->total() }}</b> კითხვა{{ $__chips ? ' ფილტრით' : '' }}</span>
+            @foreach($__chips as $__k => $__l)
+            <button type="button" class="qf-chip" data-clear="{{ $__k }}" title="ამ ფილტრის მოხსნა">{{ $__l }} <span aria-hidden="true">×</span></button>
             @endforeach
-        </select>
-        <select name="topic_id" class="fc" id="topicFilter" onchange="this.form.submit()">
-            <option value="">ყველა თემა</option>
-            @foreach($topics as $topic)
-            <option value="{{ $topic->id }}" {{ ($filters['topic_id'] ?? '') == $topic->id ? 'selected' : '' }}>
-                {{ $topic->name }}
-            </option>
-            @endforeach
-        </select>
-        <select name="theme_id" class="fc" onchange="this.form.submit()">
-            <option value="">ყველა თემატიკა</option>
-            @foreach($themes as $theme)
-            <option value="{{ $theme->id }}" {{ ($filters['theme_id'] ?? '') == $theme->id ? 'selected' : '' }}>
-                {{ $theme->icon ?? '' }} {{ $theme->name }}
-            </option>
-            @endforeach
-        </select>
-        <select name="difficulty" class="fc" onchange="this.form.submit()">
-            <option value="">ყველა დონე</option>
-            @for($i=1;$i<=5;$i++)
-            <option value="{{ $i }}" {{ ($filters['difficulty'] ?? '') == $i ? 'selected' : '' }}>დონე {{ $i }}</option>
-            @endfor
-            <option value="olympiad" {{ ($filters['difficulty'] ?? '') === 'olympiad' ? 'selected' : '' }}>🏆 ოლიმპიადა</option>
-        </select>
-        <button type="submit" class="btn">ძებნა</button>
-        @if(array_filter($filters))
-        <a href="{{ route('admin.questions.index') }}" class="clear-link">× გასუფთავება</a>
-        @endif
+            @if($__chips)
+            <a href="{{ route('admin.questions.index', ['clear' => 1]) }}" class="qf-clear">ყველას მოხსნა</a>
+            @endif
+        </div>
     </form>
+    <script>
+    (function () {
+        var f = document.getElementById('filterForm'); if (!f) return;
+        // ცარიელი ველები მისამართში არ გავიდეს — ბმული მოკლე და ლამაზი დარჩეს
+        f.addEventListener('submit', function () {
+            [].forEach.call(f.elements, function (el) { if (el.name && el.value === '' && el.tagName !== 'BUTTON') el.disabled = true; });
+        });
+        function go() { if (f.requestSubmit) f.requestSubmit(); else { f.dispatchEvent(new Event('submit')); f.submit(); } }
+        f.querySelectorAll('[data-set]').forEach(function (b) {
+            b.addEventListener('click', function () { document.getElementById(b.dataset.set).value = b.dataset.v; go(); });
+        });
+        f.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', go); });
+        f.querySelectorAll('[data-clear]').forEach(function (b) {
+            b.addEventListener('click', function () { var el = f.elements[b.dataset.clear]; if (el) el.value = ''; go(); });
+        });
+        // ძებნა: წერის შეჩერებიდან 0.7 წამში თავისით
+        var s = document.getElementById('qfSearch'), t = null, start = s.value;
+        s.addEventListener('input', function () {
+            clearTimeout(t);
+            t = setTimeout(function () { if (s.value.trim() !== start.trim()) { try { sessionStorage.setItem('qfFocus', '1'); } catch (e) {} go(); } }, 700);
+        });
+        try { if (sessionStorage.getItem('qfFocus')) { sessionStorage.removeItem('qfFocus'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); } } catch (e) {}
+    })();
+    </script>
 
     @php
         // Groups the CURRENT PAGE's results by topic -- the controller already
@@ -300,7 +383,7 @@
         @foreach($cards as $card)
         @if($card['type'] === 'single')
         @php $tpl = $card['tpl']; @endphp
-        <div class="q-row {{ $showTrashed ? 'trashed-row' : '' }}" style="display:flex;gap:10px;align-items:flex-start;{{ (!$showTrashed && !$tpl->is_active) ? 'opacity:0.5;' : '' }}">
+        <div id="q-{{ $tpl->id }}" class="q-row {{ $showTrashed ? 'trashed-row' : '' }}" style="display:flex;gap:10px;align-items:flex-start;{{ (!$showTrashed && !$tpl->is_active) ? 'opacity:0.5;' : '' }}">
             @include('admin.questions._row-body', ['tpl' => $tpl])
             @unless($showTrashed)
             <a href="{{ route('admin.questions.create', ['base_id' => $tpl->id]) }}" class="q-action-btn" title="ახალი დონის დამატება — ჯგუფად გაერთიანდება ამ კითხვასთან">+</a>
