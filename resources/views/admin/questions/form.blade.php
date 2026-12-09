@@ -2881,7 +2881,17 @@ const MATH_FNS_BASE = { round: Math.round, floor: Math.floor, ceil: Math.ceil, a
 const KS_FN = Object.assign({}, MATH_FNS_BASE, window.KS_MF || {});
 const MATH_FNS = Object.keys(KS_FN);
 const KS_SORT = (xs, desc) => xs.map(Number).sort((a, b) => desc ? b - a : a - b);
-const ksCall = (e) => Function(...MATH_FNS, 'return (' + e + ')')(...MATH_FNS.map(k => KS_FN[k]));
+// კომპილირებული გამოსახულებების ქეში — Function() ყოველ ჯერზე ძვირია, და გადახედვა ათასობით ცდას აკეთებს
+const _ksFnCache = new Map(), _ksFnArgs = MATH_FNS.map(k => KS_FN[k]);
+const ksCall = (e) => {
+    let fn = _ksFnCache.get(e);
+    if (!fn) {
+        if (_ksFnCache.size > 5000) _ksFnCache.clear();
+        try { fn = Function(...MATH_FNS, 'return (' + e + ')'); } catch (err) { fn = () => NaN; } // არასწორი გამოსახულება — მაშინვე 0
+        _ksFnCache.set(e, fn);
+    }
+    return fn(..._ksFnArgs);
+};
 
 // ── Condition evaluator (supports expressions like N2+N3, and the whitelisted
 // math functions above, e.g. round(N1/2))
@@ -3000,7 +3010,9 @@ function ksOrderDerived(rows) {
     return out;
 }
 
-function pickNumVars(extraCheck) {
+// skipConds — ავტომატური კონსტრუქტორისთვის: იქ პირობებს (ANS/RES) თავად attemptArithmeticJs ამოწმებს,
+// აქ შემოწმება ყოველ ცდაზე 200-ჯერ გაიმეორებდა და გვერდს „გაჭედავდა“.
+function pickNumVars(extraCheck, skipConds) {
     const confRows = ncRows.filter(r => r.name);
     const specialModes  = ['derived', 'operator', 'conditional'];
     const randomRows      = confRows.filter(r => !specialModes.includes(r.mode));
@@ -3059,7 +3071,7 @@ function pickNumVars(extraCheck) {
                 const uniqueVals = randomRows.concat(derivedRows).map(r => numVars[r.name]);
                 if (new Set(uniqueVals).size !== uniqueVals.length) continue;
             }
-            if (evalConditions(numVars) && (!extraCheck || extraCheck(numVars))) { condOk = true; break outer; }
+            if ((skipConds || evalConditions(numVars)) && (!extraCheck || extraCheck(numVars))) { condOk = true; break outer; }
         }
     }
     return { numVars, condOk };
@@ -3439,7 +3451,7 @@ function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts, acce
         const parenStart = (useParens && n >= 3) ? Math.floor(Math.random() * (n - 1)) : null;
 
         for (let valAttempt = 0; valAttempt < innerAttempts; valAttempt++) {
-            const { numVars } = pickNumVars();
+            const { numVars } = pickNumVars(null, true);
             const evaluated = evalArithmeticStepsJs(names, numVars, chosenOps, parenStart);
             if (!evaluated) continue;
             if (evaluated.result <= 0 || Math.floor(evaluated.result) !== evaluated.result) continue;
@@ -3572,7 +3584,7 @@ function genPreviewAuto() {
     if (found) {
         ({ correct, chosenOps, parenStart, numVars, names } = found);
     } else {
-        ({ numVars } = pickNumVars());
+        ({ numVars } = pickNumVars(null, true));
         names = Object.keys(numVars).filter(k => !/^R\d+$/.test(k));
         const n = names.length;
         if (n < 2) { clearPreview(); return; }
@@ -3920,10 +3932,25 @@ document.getElementById('ncRows').addEventListener('input', function(e) {
     updNc(id, field, val);
 });
 
+// ცვლადის სახელი პატარა ასოთი (n2) → დიდით (N2): ცვლადები დიდი ასოებითაა, ფუნქციები (round…) — პატარით
+function normCondVars(v) {
+    const names = ncRows.filter(r => r.name).map(r => r.name).concat(['ANS', 'RES']);
+    return v.replace(/[A-Za-z_][A-Za-z0-9_]*/g, t => {
+        if (names.includes(t) || MATH_FNS.includes(t)) return t;
+        const up = t.toUpperCase();
+        return names.includes(up) ? up : t;
+    });
+}
 document.getElementById('condRows').addEventListener('input', function(e) {
     const el = e.target, id = +el.dataset.ci, field = el.dataset.cf;
     if (!id || !field || field === 'op') return;
-    updCond(id, field, el.value.trim());
+    updCond(id, field, normCondVars(el.value.trim()));
+});
+document.getElementById('condRows').addEventListener('focusout', function(e) {
+    const el = e.target, field = el.dataset && el.dataset.cf;
+    if (!field || field === 'op') return;
+    const v = normCondVars(el.value.trim());
+    if (v !== el.value) el.value = v; // ველიდან გასვლისას სახელი ხილულადაც გასწორდეს
 });
 document.getElementById('condRows').addEventListener('change', function(e) {
     const el = e.target, id = +el.dataset.ci, field = el.dataset.cf;
