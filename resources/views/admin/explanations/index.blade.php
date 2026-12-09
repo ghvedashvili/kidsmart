@@ -25,10 +25,25 @@
         <a href="{{ route('admin.explanations.create') }}" class="ks-btn ks-btn-primary ks-btn-sm">+ ახალი ახსნა</a>
     </div>
 
+    {{-- ანიმაციის ტიპები: საიდან იწყება ახალი ახსნა --}}
+    <div style="font-size:13px;font-weight:800;color:#6B625A;margin-top:4px;">ანიმაციის ტიპები — აირჩიე და მიაბი კითხვას:</div>
+    <div class="xp-grid">
+        @foreach(\App\Models\QuestionExplanation::TYPES as $__k => $__t)
+        @php [$__name, $__desc] = array_pad(explode(' — ', $__t['label'], 2), 2, ''); @endphp
+        <a href="{{ route('admin.explanations.create', ['type' => $__k]) }}" class="xp-card" style="text-decoration:none;color:inherit;border-style:dashed;border-color:#FFC49A;background:#FFF8F1;">
+            <div class="xp-t">🦊 {{ $__name }}</div>
+            <div class="xp-par">{{ $__desc }}</div>
+            <div class="xp-par">ველები: @foreach($__t['fields'] as [$__l]){{ $__l }}{{ $loop->last ? '' : ' · ' }}@endforeach</div>
+            <span class="xp-pill org" style="align-self:flex-start;margin-top:auto;">+ ამ ტიპით ახსნის შექმნა</span>
+        </a>
+        @endforeach
+    </div>
+    <div style="font-size:13px;font-weight:800;color:#6B625A;margin-top:6px;">შექმნილი ახსნები:</div>
+
     @if(session('success'))<div class="ks-card" style="background:#E8F7EE;color:#14532D;font-weight:700;">{{ session('success') }}</div>@endif
 
     @if($list->isEmpty())
-    <div class="ks-card ks-muted">ჯერ არცერთი ახსნა არ არის. დააჭირე „+ ახალი ახსნა“ და ჩაწერე კითხვის id.</div>
+    <div class="ks-card ks-muted">ჯერ არცერთი ახსნა არ შეგიქმნია. აირჩიე ზემოთ ანიმაციის ტიპი, ჩაწერე კითხვის id და შეავსე ველები.</div>
     @else
     <div class="xp-grid">
         @foreach($list as $e)
