@@ -1168,7 +1168,42 @@ class QuestionTemplate extends Model
         // combination impossible (e.g. only '-' with no room to stay non-negative),
         // relax the no-negative-intermediate check before giving up on the chosen
         // operators entirely — only fall back to a plain '+' chain as a last resort.
-        $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 400);
+        // პირობები ავტომატურ კონსტრუქტორშიც მუშაობს: ცვლადების (N1, N2…) გარდა
+        // ANS = ბავშვის პასუხი (რაც □-ის ადგილასაა) და RES = გამოსახულების შედეგი.
+        // ANS-ის შემოწმებისას □-ის ადგილიც აქვე ირჩევა, რომ პასუხმა პირობა დააკმაყოფილოს.
+        $conds = array_values(array_filter((array) ($this->conditions ?? []), 'is_array'));
+        $condBlank = null;
+        $accept = null;
+        if ($conds) {
+            $accept = function (array $values, int $result, ?int $parenStart) use ($conds, $varNames, $n, $mixBlank, &$condBlank): bool {
+                $cands = [null];
+                if ($mixBlank) {
+                    $c = range(0, $n - 1);
+                    if ($parenStart !== null) $c = array_values(array_diff($c, [$parenStart, $parenStart + 1]));
+                    if ($c) $cands = $c;
+                }
+                shuffle($cands);
+                foreach ($cands as $bp) {
+                    $ans = $bp === null ? $result : (int) $values[$varNames[$bp]];
+                    // RES/ANS პირველად — ჩანაცვლება სიის მიხედვით მიდის, მოკლე სახელმა გრძელი არ „გაჭრას“
+                    if ($this->conditionsMet($conds, ['RES' => $result, 'ANS' => $ans] + $values)) { $condBlank = $bp; return true; }
+                }
+                return false;
+            };
+        }
+
+        $found = null;
+        if ($accept) {
+            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 2000, $accept);
+            if ($found === null && $noNegSteps) {
+                $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 2000, $accept);
+            }
+        }
+        $condsApplied = $found !== null && $accept !== null;
+        if ($found === null) {
+            // პირობების გარეშე (ან პირობები ამ დიაპაზონებით შეუძლებელია) — ძველი გზა
+            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 400);
+        }
         if ($found === null && $noNegSteps) {
             $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 400);
         }
@@ -1202,7 +1237,9 @@ class QuestionTemplate extends Model
         // solving for a blank a layer deep inside parens would need an extra
         // algebra step a child hasn't been shown.
         $blankPos = null;
-        if ($mixBlank) {
+        if ($condsApplied) {
+            $blankPos = $condBlank; // პირობებმა უკვე აირჩია, რა დაიმალოს
+        } elseif ($mixBlank) {
             $blankCandidates = range(0, $n - 1);
             if ($parenStart !== null) {
                 $blankCandidates = array_values(array_diff($blankCandidates, [$parenStart, $parenStart + 1]));
@@ -1273,7 +1310,7 @@ class QuestionTemplate extends Model
      * chosen combo a fair shot at succeeding on its own, so the actual distribution
      * of generated operators matches what was selected instead of what's "easiest".
      */
-    private function attemptArithmetic(array $varConfigs, array $varNames, int $n, array $operators, bool $useParens, bool $noNegSteps, int $maxAttempts): ?array
+    private function attemptArithmetic(array $varConfigs, array $varNames, int $n, array $operators, bool $useParens, bool $noNegSteps, int $maxAttempts, ?callable $accept = null): ?array
     {
         $outerAttempts = min(10, $maxAttempts);
         $innerAttempts = max(1, intdiv($maxAttempts, $outerAttempts));
@@ -1311,6 +1348,7 @@ class QuestionTemplate extends Model
                 if ($evaluated === null) continue;
                 if ($evaluated['result'] <= 0 || floor($evaluated['result']) != $evaluated['result']) continue;
                 if ($noNegSteps && ! $evaluated['no_negative']) continue;
+                if ($accept && ! $accept($values, (int) $evaluated['result'], $parenStart)) continue; // ადმინის პირობები (ANS/RES/N…)
 
                 return ['values' => $values, 'ops' => $opsChosen, 'paren' => $parenStart, 'correct' => (int) $evaluated['result']];
             }

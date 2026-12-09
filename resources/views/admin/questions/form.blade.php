@@ -671,6 +671,15 @@
                                 ცვლადი დავმალოთ შედეგის მაგივრად — მაგ. 4 + □ = 9 (გამორთული = ყოველთვის "...= ?")
                                 <span id="autoMixBlankLockedNote" style="color:#8A8078;font-weight:600;{{ $autoRightCount >= 2 ? '' : 'display:none;' }}">(სავალდებულოა მარჯვენა მხარის ცვლადებთან)</span>
                             </label>
+                            <div style="background:#FFF8F1;border:1px dashed #FFC49A;border-radius:6px;padding:8px 10px;margin-bottom:10px;">
+                                <div style="font-size:0.72rem;font-weight:800;color:#C24A0A;margin-bottom:4px;">პასუხის პირობა</div>
+                                <div style="font-size:0.64rem;color:#6B625A;margin-bottom:6px;">ქვემოთ „პირობებში“ გამოიყენეთ <b>ANS</b> — ბავშვის პასუხი (რაც □-ის ადგილასაა) ან <b>RES</b> — გამოსახულების შედეგი. მაგ. <code>ANS &gt; 10</code>, <code>ANS &lt;= 50</code>.</div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','>','10')">+ პასუხი მეტია…</button>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('ANS','<','100')">+ პასუხი ნაკლებია…</button>
+                                    <button type="button" class="nc-add" style="margin:0;" onclick="addCond('RES','<=','100')">+ შედეგი ≤ …</button>
+                                </div>
+                            </div>
                             <button type="button" class="nc-add" onclick="applyAutoBuild()">⚡ ცვლადების შექმნა</button>
                             <div style="font-size:0.62rem;color:#4b8a63;margin-top:6px;">აწყობს ქვემოთ ცვლადების მწკრივებს (N1, N2, ... და, თუ არჩეულია, R1, R2, ...) — თქვენ მხოლოდ min/max/ნაბიჯი დააზუსტეთ.</div>
                         </div>
@@ -696,6 +705,7 @@
 
                     <div class="lbl" style="margin-top:10px;">პირობები <span style="color:#8A8078;font-size:0.6rem;">(სურვილისამებრ)</span></div>
                     <div class="hint" style="margin-bottom:6px;">ორივე მხარეს შეიძლება გამოთქმა, ფუნქციების ჩათვლით: <code style="background:#F1EFEB;padding:1px 5px;border-radius:2px;">N1 &gt; N2+N3</code> &nbsp;·&nbsp; <code style="background:#F1EFEB;padding:1px 5px;border-radius:2px;">round(N1/2) &gt;= N2</code></div>
+                    <div class="hint" id="autoCondHint" style="display:none;margin-bottom:6px;color:#C24A0A;">⚡ ავტომატურ კონსტრუქტორში: <b>ANS</b> = ბავშვის პასუხი (□), <b>RES</b> = გამოსახულების შედეგი. ჩიპზე დაჭერით ჩაისმება მონიშნულ ველში.</div>
                     <div id="condChips" class="cond-chips" style="display:none;"></div>
                     <div id="condRows"></div>
                     <button type="button" class="nc-add" id="addCondBtn" onclick="addCond()" style="display:none;">+ პირობის დამატება</button>
@@ -2480,6 +2490,7 @@ function toggleAutoBuild() {
     document.getElementById('exprHint').style.display = on ? '' : 'none';
     document.getElementById('correctFormula').style.background = on ? '#F7F6F3' : '';
     if (!on) previewDebounce();
+    renderConds(); // ANS/RES ჩიპები პირობებში
     syncAll(); previewDebounce();
 }
 function applyAutoBuild() {
@@ -2726,6 +2737,16 @@ function renderConds() {
     const chipBar = document.getElementById('condChips');
     chipBar.style.display = hasVars && conditions.length ? '' : 'none';
     chipBar.innerHTML = '';
+    const _autoOn = (document.getElementById('autoBuildEnabled') || {}).checked;
+    if (_autoOn) {
+        [['ANS', 'პასუხი — რაც □-ის ადგილასაა'], ['RES', 'შედეგი — გამოსახულების მნიშვნელობა']].forEach(([n, t]) => {
+            const c = document.createElement('span');
+            c.className = 'cond-chip'; c.textContent = n; c.title = t;
+            c.style.background = '#FFF3EA'; c.style.borderColor = '#FFC49A'; c.style.color = '#C24A0A';
+            c.onclick = () => insertIntoCond(n); chipBar.appendChild(c);
+        });
+    }
+    const _ah = document.getElementById('autoCondHint'); if (_ah) _ah.style.display = _autoOn ? '' : 'none';
     names.forEach(n => {
         const c = document.createElement('span');
         c.className = 'cond-chip'; c.textContent = n;
@@ -3396,7 +3417,7 @@ function evalArithmeticStepsJs(names, numVars, chosenOps, parenStart) {
 // statistically easier (e.g. '+', always a valid positive result) win the "first
 // success" race far more often than a harder one (e.g. '-'), skewing the output even
 // when both are equally selected. Returns null if nothing qualified within maxAttempts.
-function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts) {
+function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts, accept) {
     const names = ncRows.filter(r => r.name && !/^R\d+$/.test(r.name)).map(r => r.name);
     const n = names.length;
     if (n < 2) return null;
@@ -3423,8 +3444,10 @@ function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts) {
             if (!evaluated) continue;
             if (evaluated.result <= 0 || Math.floor(evaluated.result) !== evaluated.result) continue;
             if (noNegSteps && !evaluated.noNegative) continue;
+            let condBlank;
+            if (accept) { condBlank = accept(names, numVars, evaluated.result, parenStart); if (condBlank === false) continue; }
 
-            return { correct: evaluated.result, chosenOps, parenStart, numVars, names };
+            return { correct: evaluated.result, chosenOps, parenStart, numVars, names, condBlank };
         }
     }
     return null;
@@ -3519,7 +3542,30 @@ function genPreviewAuto() {
     // configured first; if the ranges make that impossible (e.g. only '-' with no
     // room to stay non-negative), relax the no-negative-intermediate check before
     // giving up on the chosen operators — only fall back to '+' as a last resort.
-    let found = attemptArithmeticJs(operators, useParens, noNegSteps, 400);
+    // ადმინის პირობები: ANS = ბავშვის პასუხი (□), RES = შედეგი, + ცვლადები (იგივე, რაც PHP-ში)
+    const accept = conditions.length ? (names, numVars, result, parenStart) => {
+        const n = names.length;
+        let cands = [null];
+        if (mixBlankFinal) {
+            let c = Array.from({ length: n }, (_, i) => i);
+            if (parenStart !== null) c = c.filter(i => i !== parenStart && i !== parenStart + 1);
+            if (c.length) cands = c;
+        }
+        for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
+        for (const bp of cands) {
+            const ans = bp === null ? result : numVars[names[bp]];
+            if (evalConditions({ RES: result, ANS: ans, ...numVars })) return bp;
+        }
+        return false;
+    } : null;
+    let found = null;
+    if (accept) {
+        found = attemptArithmeticJs(operators, useParens, noNegSteps, 2000, accept);
+        if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 2000, accept);
+    }
+    const condsApplied = !!found;
+    const condsFailed = !!accept && !found;
+    if (!found) found = attemptArithmeticJs(operators, useParens, noNegSteps, 400);
     if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 400);
 
     let correct, chosenOps, parenStart, numVars, names;
@@ -3541,7 +3587,9 @@ function genPreviewAuto() {
     // paren pair are excluded (an extra algebra step a child hasn't been shown).
     // Mirrors QuestionTemplate::generateAutoArithmetic().
     let blankPos = null;
-    if (mixBlankFinal) {
+    if (condsApplied) {
+        blankPos = found.condBlank ?? null;
+    } else if (mixBlankFinal) {
         let blankCandidates = Array.from({ length: n }, (_, i) => i);
         if (parenStart !== null) {
             blankCandidates = blankCandidates.filter(i => i !== parenStart && i !== parenStart + 1);
@@ -3600,6 +3648,7 @@ function genPreviewAuto() {
     document.getElementById('prevWarn').innerHTML = (hasVarToken && !hasExprToken && operators.length > 1)
         ? '<span>⚠ ტექსტში ოპერატორი ფიქსირებულია — სწორი ასახვისთვის გამოიყენეთ {{EXPR}} {{N1}}/{{N2}}-ის მაგივრად</span>'
         : '';
+    if (condsFailed) document.getElementById('prevWarn').innerHTML += '<span>⚠ პირობები ამ დიაპაზონებით ვერ სრულდება — შეცვალეთ min/max ან პირობა (ახლა პირობის გარეშე გენერირდება)</span>';
 
     const dMin = +document.getElementById('distMin').value || 1;
     const dMax = +document.getElementById('distMax').value || 10;
