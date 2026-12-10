@@ -121,6 +121,62 @@
     .pdf-clear { background: none; border: none; color: #B5AAA0; font-size: .95rem; cursor: pointer; padding: 0 6px; }
     .pdf-clear:hover { color: #fff; }
 
+    /* ── კითხვების ცხრილი ──────────────────────────────────────────────
+       .q-line — grid: ☐ | კითხვა | ID·დონე·თემატიკა | სტატუსი | მოქმედება.
+       ≥ 900px — ერთი ხაზი-ცხრილი; ნაკლებზე — კომპაქტური ბარათი. */
+    .aw { max-width: 1280px; }
+    .topic-group-body { gap: 0; padding: 0; }
+    .topic-group-body > .q-row { border: 0; border-top: 1px solid #F1EEEA; border-radius: 0; box-shadow: none; }
+    .topic-group-body > .q-row:hover { background: #FFFAF6; box-shadow: none; }
+    .topic-group-body > .q-row:target { box-shadow: inset 4px 0 0 #E2590F; background: #FFF3EA; }
+    .q-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) 180px 120px 200px; grid-template-areas: "check main meta status actions"; gap: 6px 16px; align-items: center; }
+    .q-row.q-line { padding: 12px 16px; }
+    .q-c-check { grid-area: check; align-self: start; margin-top: 2px; }
+    .q-c-main { grid-area: main; min-width: 0; }
+    .q-c-meta { grid-area: meta; display: flex; gap: 4px; flex-wrap: wrap; }
+    .q-c-status { grid-area: status; }
+    .q-c-status form { margin: 0; }
+    .q-c-actions { grid-area: actions; display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
+    .q-line.is-off .q-c-main, .q-line.is-off .q-c-meta { opacity: .5; }
+    .q-head { padding: 8px 16px; background: #FBFAF8; font-size: .68rem; font-weight: 800; color: #8A8078; letter-spacing: .05em; text-transform: uppercase; }
+    .q-head span:last-child { text-align: right; }
+    .q-text { font-size: .92rem; line-height: 1.5; color: #2B2622; overflow-wrap: anywhere; }
+    .q-text.q-err { color: #B42318; font-weight: 700; font-size: .84rem; }
+    .q-tpl { font-size: .78rem; color: #8A8078; margin-top: 2px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+    .q-ans { font-size: .8rem; color: #1E7A45; margin-top: 3px; }
+    .q-ans b { background: #E8F7EE; border-radius: 6px; padding: 0 6px; }
+    .q-special { font-weight: 800; color: #4F473F; }
+    .q-ctx { font-size: .74rem; color: #8A8078; margin-top: 3px; }
+    .q-title { font-size: .8rem; margin-bottom: 2px; color: #6B625A; }
+    .q-tag { font-size: .7rem; padding: 2px 8px; }
+    .q-tag.qid { background: #EDEAE6; color: #4F473F; }
+    .q-tag.lvl-1 { background: #E8F7EE; color: #1E7A45; }
+    .q-tag.lvl-2 { background: #FFF6DC; color: #8A5A00; }
+    .q-tag.lvl-3 { background: #FDECEA; color: #B42318; }
+    .q-tag.theme { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .q-status-btn { padding: 5px 10px; font-size: .72rem; white-space: nowrap; }
+    .q-action-btn { width: 30px; height: 30px; }
+    .q-seq { width: 42px; height: 30px; }
+    .q-more { position: relative; }
+    .q-more > summary { list-style: none; }
+    .q-more > summary::-webkit-details-marker { display: none; }
+    .q-more[open] > summary { border-color: #2B2622; color: #2B2622; }
+    .q-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 240px; background: #fff; border: 1.5px solid #ECE9E4; border-radius: 14px; box-shadow: 0 12px 30px rgba(60,40,20,.14); padding: 6px; display: flex; flex-direction: column; }
+    .q-menu form { margin: 0; }
+    .q-menu a, .q-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: .84rem; font-weight: 700; color: #2B2622; text-decoration: none; cursor: pointer; }
+    .q-menu a:hover, .q-menu button:hover { background: #F7F6F3; color: #2B2622; }
+    .q-menu .danger { color: #B42318; }
+    .q-menu .danger:hover { background: #FDECEA; color: #B42318; }
+    .q-group-card { border-left: 4px solid #F07A2E !important; }
+    .q-group-card .q-group-head { margin-bottom: 8px; padding-bottom: 8px; }
+    .q-group-member.q-line { padding: 0; }
+    @media (max-width: 899px) {
+        .q-head { display: none; }
+        .q-line { grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "check main main" ". meta meta" ". status actions"; gap: 8px 10px; }
+        .q-row.q-line { padding: 12px; }
+        .q-c-actions { justify-content: flex-end; }
+    }
+
     /* live preview modal */
     .lp-overlay { position:fixed; inset:0; background:rgba(29,26,23,.45); display:flex; align-items:center; justify-content:center; z-index:100000; opacity:0; pointer-events:none; transition:opacity .15s; }
     .lp-overlay.open { opacity:1; pointer-events:all; }
@@ -341,15 +397,22 @@
     @endif
     <div class="q-list">
         @forelse($sections as $section)
-        @if($showGroups)
         <div class="topic-group">
+            @if($showGroups)
             <div class="topic-group-header" onclick="this.parentElement.classList.toggle('collapsed')">
                 <span class="topic-group-arrow">▾</span>
                 <span class="topic-group-title">{{ $section->first()->grade?->name ?? '—' }} / {{ $section->first()->topic?->name }}</span>
                 <span class="topic-group-count">{{ $section->count() }}</span>
             </div>
+            @endif
             <div class="topic-group-body">
-        @endif
+                <div class="q-line q-head" aria-hidden="true">
+                    <span></span>
+                    <span>კითხვა — ნიმუში</span>
+                    <span>ID · დონე · თემატიკა</span>
+                    <span>სტატუსი</span>
+                    <span>მოქმედება</span>
+                </div>
         @php
             // Ungrouped templates render exactly as before, one per card.
             // Grouped templates (question_group_id set) cluster into one
@@ -383,11 +446,8 @@
         @foreach($cards as $card)
         @if($card['type'] === 'single')
         @php $tpl = $card['tpl']; @endphp
-        <div id="q-{{ $tpl->id }}" class="q-row {{ $showTrashed ? 'trashed-row' : '' }}" style="display:flex;gap:10px;align-items:flex-start;{{ (!$showTrashed && !$tpl->is_active) ? 'opacity:0.5;' : '' }}">
-            @include('admin.questions._row-body', ['tpl' => $tpl])
-            @unless($showTrashed)
-            <a href="{{ route('admin.questions.create', ['base_id' => $tpl->id]) }}" class="q-action-btn" title="ახალი დონის დამატება — ჯგუფად გაერთიანდება ამ კითხვასთან">+</a>
-            @endunless
+        <div id="q-{{ $tpl->id }}" data-id="{{ $tpl->id }}" class="q-row q-line {{ $showTrashed ? 'trashed-row' : '' }} {{ (!$showTrashed && !$tpl->is_active) ? 'is-off' : '' }}">
+            @include('admin.questions._row-body', ['tpl' => $tpl, 'rowExtra' => 'add'])
         </div>
         @else
         <div class="q-row q-group-card">
@@ -406,21 +466,16 @@
                 </div>
             </div>
             @foreach($card['members'] as $i => $m)
-            <div class="q-group-member" data-group-member-id="{{ $m->id }}"
-                style="display:{{ $i === 0 ? 'flex' : 'none' }};gap:10px;align-items:flex-start;{{ (!$showTrashed && !$m->is_active) ? 'opacity:0.5;' : '' }}">
-                @include('admin.questions._row-body', ['tpl' => $m])
-                @unless($showTrashed)
-                <button type="button" class="q-action-btn" onclick="ungroupTemplate({{ $m->id }})" title="ჯგუფიდან მოხსნა">✂</button>
-                @endunless
+            <div id="q-{{ $m->id }}" class="q-group-member q-line {{ (!$showTrashed && !$m->is_active) ? 'is-off' : '' }}" data-id="{{ $m->id }}" data-group-member-id="{{ $m->id }}"
+                @if($i !== 0) style="display:none" @endif>
+                @include('admin.questions._row-body', ['tpl' => $m, 'rowExtra' => 'ungroup'])
             </div>
             @endforeach
         </div>
         @endif
         @endforeach
-        @if($showGroups)
             </div>
         </div>
-        @endif
         @empty
         <div class="q-row" style="color:#6B625A;font-size:.9rem;text-align:center;padding:32px;">შაბლონი არ არის</div>
         @endforelse
@@ -521,131 +576,40 @@
 // თემები საერთოა ყველა კლასისთვის — კლასის ფილტრი თემების სიას აღარ ცვლის
 const _allTopics = @json($topics->map(fn($t) => ['id' => $t->id, 'name' => $t->name])->values());
 
-const THEME_VARS = @json($themeVarMap);
 @verbatim
-// Mirrors OPERATOR_LABELS / resolveTextFormula / findTopLevelChar in
-// QuestionTemplate.php and the admin form's JS twins — this listing page's
-// "↺" preview is a separate, lighter re-implementation (no access to
-// `conditions`, so no retry-until-satisfied loop), but still needs to handle
-// all 4 num_config variable modes or derived/operator/conditional vars render
-// as NaN/undefined.
-const OPERATOR_LABELS_LITE = { '+': 'ით მეტი', '-': 'ით ნაკლები', '*': 'ჯერ მეტი', '/': 'ჯერ ნაკლები' };
-
-function evalExprLite(expr, vars) {
-    let e = String(expr);
-    Object.entries(vars).forEach(([k, v]) => { e = e.replaceAll(k, String(v)); });
-    e = e.replace(/[^0-9+\-*/()\s%]/g, '');
+// ↺ — სხვა ნიმუში ნამდვილი გენერატორით (იგივე, რაც სიის ჩატვირთვისას და ბავშვის ტესტში)
+function escQ(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function hlQ(s) { return escQ(s).replace(/(\d+(?:[.,]\d+)?)/g, '<span class="var-num">$1</span>'); }
+async function regenPreview(btn) {
+    const row = btn.closest('.q-line');
+    const box = row && row.querySelector('.q-sample');
+    if (!box) return;
+    btn.disabled = true;
+    box.style.opacity = .45;
     try {
-        const r = Function('return (' + e + ')')();
-        return Number.isFinite(r) ? Math.floor(r) : 0;
-    } catch (err) { return 0; }
-}
-function stripWrappingParensLite(s) {
-    while (s.length >= 2 && s[0] === '(' && s[s.length - 1] === ')') {
-        let depth = 0, wrapsWhole = true;
-        for (let i = 0; i < s.length; i++) {
-            if (s[i] === '(') depth++;
-            else if (s[i] === ')') { depth--; if (depth === 0 && i !== s.length - 1) { wrapsWhole = false; break; } }
+        const r = await fetch(`/admin/questions/${row.dataset.id}/sample`, { headers: { 'Accept': 'application/json' } });
+        const d = await r.json();
+        if (d.error) {
+            box.innerHTML = `<div class="q-text q-err">⚠ ${escQ(d.error)}</div>`;
+        } else {
+            const ans = d.answer ? `<div class="q-ans">პასუხი: <b>${escQ(d.answer)}</b></div>` : '';
+            box.innerHTML = `<div class="q-text">${hlQ(d.text)}</div>${ans}`;
         }
-        if (!wrapsWhole) break;
-        s = s.slice(1, -1).trim();
+    } catch (e) {
+        /* ქსელის შეცდომისას ძველი ნიმუში რჩება */
     }
-    return s;
-}
-function findTopLevelCharLite(str, char) {
-    let depth = 0;
-    for (let i = 0; i < str.length; i++) {
-        if (str[i] === '(') depth++;
-        else if (str[i] === ')') depth--;
-        else if (depth === 0 && str[i] === char) return i;
-    }
-    return null;
-}
-function splitConditionExprLite(cond) {
-    for (const op of ['>=', '<=', '==', '!=']) { const p = cond.indexOf(op); if (p !== -1) return [cond.slice(0, p).trim(), op, cond.slice(p + 2).trim()]; }
-    for (const op of ['>', '<']) { const p = cond.indexOf(op); if (p !== -1) return [cond.slice(0, p).trim(), op, cond.slice(p + 1).trim()]; }
-    return null;
-}
-function resolveConditionalLite(formula, vars) {
-    formula = stripWrappingParensLite((formula || '').trim());
-    const qPos = findTopLevelCharLite(formula, '?');
-    if (qPos === null) {
-        if (formula in vars) return vars[formula];
-        if (formula.includes('{{')) return formula.replace(/\{\{(\w+)\}\}/g, (m, n) => (n in vars) ? vars[n] : m);
-        return formula || '?';
-    }
-    const condStr = formula.slice(0, qPos).trim();
-    const rest = formula.slice(qPos + 1);
-    const cPos = findTopLevelCharLite(rest, ':');
-    if (cPos === null) return '?';
-    const ifTrue = rest.slice(0, cPos).trim(), ifFalse = rest.slice(cPos + 1).trim();
-    const parts = splitConditionExprLite(condStr);
-    if (!parts) return '?';
-    const [l, op, r] = parts;
-    const lv = evalExprLite(l, vars), rv = evalExprLite(r, vars);
-    let ok;
-    switch (op) {
-        case '>': ok = lv > rv; break;
-        case '<': ok = lv < rv; break;
-        case '>=': ok = lv >= rv; break;
-        case '<=': ok = lv <= rv; break;
-        case '==': ok = lv === rv; break;
-        default: ok = lv !== rv;
-    }
-    return resolveConditionalLite(ok ? ifTrue : ifFalse, vars);
+    box.style.opacity = '';
+    btn.disabled = false;
 }
 
-function genVars(nc) {
-    const vars = {};
-    const randomEntries = [], operatorEntries = [], derivedEntries = [], conditionalEntries = [];
-    for (const [name, conf] of Object.entries(nc)) {
-        if (name.startsWith('_') || typeof conf !== 'object' || conf === null) continue;
-        if (conf.operator) operatorEntries.push([name, conf]);
-        else if ('derived' in conf) derivedEntries.push([name, conf]);
-        else if ('conditional' in conf) conditionalEntries.push([name, conf]);
-        else randomEntries.push([name, conf]);
-    }
-    randomEntries.forEach(([name, conf]) => {
-        const step = Math.max(1, conf.step || 1);
-        const steps = Math.floor((conf.max - conf.min) / step);
-        vars[name] = conf.min + Math.floor(Math.random() * (steps + 1)) * step;
-    });
-    operatorEntries.forEach(([name, conf]) => {
-        const opts = (conf.options && conf.options.length) ? conf.options : ['+'];
-        vars[name] = opts[Math.floor(Math.random() * opts.length)];
-    });
-    derivedEntries.forEach(([name, conf]) => {
-        vars[name] = evalExprLite(conf.derived || '0', vars);
-    });
-    conditionalEntries.forEach(([name, conf]) => {
-        vars[name] = resolveConditionalLite(conf.conditional || '', vars);
-    });
-
-    // Display values for the rendered text — an operator variable shows its
-    // Georgian label ("ით მეტი") here instead of the raw symbol ("+") that
-    // was used above for any derived/conditional formula that referenced it.
-    const displayVars = { ...vars };
-    operatorEntries.forEach(([name]) => {
-        displayVars[name] = OPERATOR_LABELS_LITE[displayVars[name]] ?? displayVars[name];
-    });
-    return displayVars;
+// „⋯“ მენიუ — ერთდროულად მხოლოდ ერთი ღიაა; გარეთ დაჭერა ხურავს
+function closeQMenus(except) {
+    document.querySelectorAll('details.q-more[open]').forEach(d => { if (d !== except) d.removeAttribute('open'); });
 }
-
-function renderPreview(el) {
-    const nc = JSON.parse(el.dataset.nc || '{}');
-    const vars = genVars(nc);
-    el.innerHTML = el.dataset.tpl.replace(/\{\{(\w+)\}\}/g, (_, name) => {
-        if (vars[name] !== undefined) return `<span class="var-num">${vars[name]}</span>`;
-        const list = THEME_VARS[name];
-        if (list && list.length) return `<span class="var-str">${list[Math.floor(Math.random() * list.length)]}</span>`;
-        return `<span class="var-str">${name}</span>`;
-    });
-}
-
-function regenPreview(btn) {
-    const el = btn.closest('.q-row').querySelector('.q-preview');
-    if (el) renderPreview(el);
-}
+document.addEventListener('click', e => {
+    const d = e.target.closest('details.q-more');
+    closeQMenus(d);
+});
 
 function saveQSequence(input) {
     const id = input.dataset.tplId;
@@ -1059,7 +1023,7 @@ function switchGroupTab(btn) {
     card.querySelectorAll('.q-tab').forEach(t => t.classList.toggle('active', t === btn));
     const id = btn.dataset.groupTabId;
     card.querySelectorAll('.q-group-member').forEach(m => {
-        m.style.display = (m.dataset.groupMemberId === id) ? 'flex' : 'none';
+        m.style.display = (m.dataset.groupMemberId === id) ? '' : 'none';
     });
 }
 
