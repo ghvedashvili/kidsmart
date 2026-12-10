@@ -81,6 +81,9 @@
     .qf-pill.lv { min-width: 38px; }
     .qf-pill:hover { border-color: #F07A2E; color: #C24A0A; }
     .qf-pill.on { background: #E2590F; border-color: #E2590F; color: #fff; }
+    .qf-n { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: #F1EFEB; color: #6B625A; font-size: .7rem; font-weight: 800; text-align: center; }
+    .qf-pill.on .qf-n { background: rgba(255,255,255,.25); color: #fff; }
+    .qf-tabs .qf-pill { border-radius: 12px; padding: 7px 14px; }
     .qf-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px dashed #ECE9E4; padding-top: 8px; }
     .qf-count { font-size: .82rem; color: #6B625A; margin-right: 4px; }
     .qf-count b { color: #2B2622; }
@@ -309,15 +312,21 @@
                 <input type="text" name="search" id="qfSearch" placeholder="ძებნა — ტექსტი, ფორმულა ან ID (#123)" value="{{ $filters['search'] ?? '' }}" autocomplete="off">
             </label>
             <select name="topic_id" class="qf-sel {{ ($filters['topic_id'] ?? '') !== '' ? 'on' : '' }}" id="topicFilter">
-                <option value="">📘 ყველა თემა</option>
+                <option value="">📘 ყველა თემა ({{ $facets['total']['topic'] }})</option>
                 @foreach($topics as $topic)
-                <option value="{{ $topic->id }}" @selected(($filters['topic_id'] ?? '') == $topic->id)>{{ $topic->name }}</option>
+                @php $__n = $facets['topic'][$topic->id] ?? 0; $__sel = ($filters['topic_id'] ?? '') == $topic->id; @endphp
+                @if($__n || $__sel)
+                <option value="{{ $topic->id }}" @selected($__sel)>{{ $topic->name }} ({{ $__n }})</option>
+                @endif
                 @endforeach
             </select>
             <select name="theme_id" class="qf-sel {{ ($filters['theme_id'] ?? '') !== '' ? 'on' : '' }}">
-                <option value="">🎨 ყველა თემატიკა</option>
+                <option value="">🎨 ყველა თემატიკა ({{ $facets['total']['theme'] }})</option>
                 @foreach($themes as $theme)
-                <option value="{{ $theme->id }}" @selected(($filters['theme_id'] ?? '') == $theme->id)>{{ $theme->icon ?? '' }} {{ $theme->name }}</option>
+                @php $__n = $facets['theme'][$theme->id] ?? 0; $__sel = ($filters['theme_id'] ?? '') == $theme->id; @endphp
+                @if($__n || $__sel)
+                <option value="{{ $theme->id }}" @selected($__sel)>{{ $theme->icon ?? '' }} {{ $theme->name }} ({{ $__n }})</option>
+                @endif
                 @endforeach
             </select>
             <button type="submit" class="qf-go" title="ძებნა (Enter)"><i class="bi bi-search"></i></button>
@@ -325,20 +334,30 @@
         <div class="qf-row">
             <span class="qf-lbl">კლასი</span>
             <div class="qf-pills" id="gradeFilter">
-                <button type="button" class="qf-pill {{ $__grd === '' ? 'on' : '' }}" data-set="qfGrade" data-v="">ყველა</button>
+                <button type="button" class="qf-pill {{ $__grd === '' ? 'on' : '' }}" data-set="qfGrade" data-v="">ყველა <span class="qf-n">{{ $facets['total']['grade'] }}</span></button>
                 @foreach($grades as $grade)
-                <button type="button" class="qf-pill {{ $__grd === (string) $grade->id ? 'on' : '' }}" data-set="qfGrade" data-v="{{ $grade->id }}">{{ $grade->name }}</button>
+                @php $__n = $facets['grade'][$grade->id] ?? 0; $__sel = $__grd === (string) $grade->id; @endphp
+                @if($__n || $__sel)
+                <button type="button" class="qf-pill {{ $__sel ? 'on' : '' }}" data-set="qfGrade" data-v="{{ $grade->id }}">{{ $grade->name }} <span class="qf-n">{{ $__n }}</span></button>
+                @endif
                 @endforeach
             </div>
         </div>
         <div class="qf-row">
             <span class="qf-lbl">დონე</span>
-            <div class="qf-pills">
-                <button type="button" class="qf-pill {{ $__lvl === '' ? 'on' : '' }}" data-set="qfLevel" data-v="">ყველა</button>
+            {{-- დონეები ტაბებად: მხოლოდ ის დონეები, სადაც (სხვა ფილტრებით) კითხვა არსებობს --}}
+            <div class="qf-pills qf-tabs" role="tablist">
+                <button type="button" role="tab" class="qf-pill {{ $__lvl === '' ? 'on' : '' }}" data-set="qfLevel" data-v="">ყველა დონე <span class="qf-n">{{ $facets['total']['level'] }}</span></button>
                 @for($i = 1; $i <= 5; $i++)
-                <button type="button" class="qf-pill lv {{ $__lvl === (string) $i ? 'on' : '' }}" data-set="qfLevel" data-v="{{ $i }}">{{ $i }}</button>
+                @php $__n = $facets['level'][(string) $i] ?? 0; $__sel = $__lvl === (string) $i; @endphp
+                @if($__n || $__sel)
+                <button type="button" role="tab" class="qf-pill lv {{ $__sel ? 'on' : '' }}" data-set="qfLevel" data-v="{{ $i }}">დონე {{ $i }} <span class="qf-n">{{ $__n }}</span></button>
+                @endif
                 @endfor
-                <button type="button" class="qf-pill {{ $__lvl === 'olympiad' ? 'on' : '' }}" data-set="qfLevel" data-v="olympiad">🏆 ოლიმპიადა</button>
+                @php $__n = $facets['level']['olympiad'] ?? 0; @endphp
+                @if($__n || $__lvl === 'olympiad')
+                <button type="button" role="tab" class="qf-pill {{ $__lvl === 'olympiad' ? 'on' : '' }}" data-set="qfLevel" data-v="olympiad">🏆 ოლიმპიადა <span class="qf-n">{{ $__n }}</span></button>
+                @endif
             </div>
         </div>
         <div class="qf-foot">

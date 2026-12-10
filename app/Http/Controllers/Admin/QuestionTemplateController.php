@@ -66,12 +66,65 @@ class QuestionTemplateController extends Controller
             'topics'      => Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
             'themes'      => Theme::orderBy('name')->get(),
             'filters'     => $request->only('grade_id', 'topic_id', 'theme_id', 'difficulty', 'search'),
+            'facets'      => $this->facetCounts($request, $showTrashed),
             'showTrashed' => $showTrashed,
             // "ძველი სია" — bypasses group-card clustering entirely, every
             // template (grouped or not) renders as its own row like before
             // groups existed, for admins who'd rather filter the old way.
             'flatView'    => $request->boolean('flat'),
         ]);
+    }
+
+    /**
+     * ფასეტური ფილტრი: თითო ფილტრისთვის — რამდენი კითხვა დარჩება თითო ვარიანტზე,
+     * დანარჩენი (ამ ერთის გარდა) ფილტრების გათვალისწინებით. ასე ფილტრის ღილაკზე
+     * ჩანს რაოდენობა, ცარიელი ვარიანტები კი იმალება.
+     *
+     * @return array{grade: array<int,int>, topic: array<int,int>, theme: array<int,int>, level: array<string,int>, total: array<string,int>}
+     */
+    private function facetCounts(Request $request, bool $trashed): array
+    {
+        $without = function (string $key) use ($request): Request {
+            $r = $request->duplicate(\Illuminate\Support\Arr::except($request->query(), [$key]));
+            return $r;
+        };
+        $countBy = function (string $key, string $column) use ($without, $trashed): array {
+            return $this->filteredQuery($without($key), $trashed)
+                ->selectRaw("question_templates.$column as k, count(*) as c")
+                ->groupBy("question_templates.$column")
+                ->pluck('c', 'k')
+                ->map(fn ($c) => (int) $c)
+                ->all();
+        };
+
+        $levelRows = $this->filteredQuery($without('difficulty'), $trashed)
+            ->selectRaw('question_templates.is_olympiad as o, question_templates.difficulty as d, count(*) as c')
+            ->groupBy('question_templates.is_olympiad', 'question_templates.difficulty')
+            ->get();
+        $level = [];
+        foreach ($levelRows as $row) {
+            $k = $row->o ? 'olympiad' : (string) $row->d;
+            $level[$k] = ($level[$k] ?? 0) + (int) $row->c;
+        }
+        ksort($level, SORT_NATURAL);
+
+        $grade = $countBy('grade_id', 'grade_id');
+        $topic = $countBy('topic_id', 'topic_id');
+        $theme = $countBy('theme_id', 'theme_id');
+
+        return [
+            'grade' => $grade,
+            'topic' => $topic,
+            'theme' => $theme,
+            'level' => $level,
+            // „ყველა“ ღილაკის რიცხვი — ამ ფილტრის მოხსნის შემთხვევაში
+            'total' => [
+                'grade' => array_sum($grade),
+                'topic' => array_sum($topic),
+                'theme' => array_sum($theme),
+                'level' => array_sum($level),
+            ],
+        ];
     }
 
     /**
