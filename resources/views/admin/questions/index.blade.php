@@ -16,7 +16,9 @@
     .q-toolbar-left { display: flex; align-items: center; gap: 10px; color: #6B625A; font-size: .84rem; font-weight: 600; }
     .q-views { display: flex; gap: 6px; flex-wrap: wrap; }
     .q-list { display: flex; flex-direction: column; gap: 12px; }
-    .topic-group { border: 1.5px solid #ECE9E4; border-radius: 18px; overflow: hidden; background: #fff; }
+    .topic-group { border: 1.5px solid #ECE9E4; border-radius: 18px; background: #fff; } /* overflow: hidden არა — „⋯“ მენიუს ჭრიდა */
+    .topic-group > :first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+    .topic-group-body > :last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
     .topic-group-header { display: flex; align-items: center; gap: 10px; padding: 13px 16px; background: #F7F6F3; cursor: pointer; user-select: none; }
     .topic-group-header:hover { background: #FDEFE3; }
     .topic-group-arrow { font-size: .7rem; color: #C24A0A; transition: transform .15s; flex-shrink: 0; }
@@ -165,6 +167,9 @@
     .q-more > summary { list-style: none; }
     .q-more > summary::-webkit-details-marker { display: none; }
     .q-more[open] > summary { border-color: #2B2622; color: #2B2622; }
+    .q-line:has(.q-more[open]) { position: relative; z-index: 45; }
+    .q-group-card:has(.q-more[open]) { position: relative; z-index: 45; }
+    .q-more.up .q-menu { top: auto; bottom: calc(100% + 6px); }
     .q-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 240px; background: #fff; border: 1.5px solid #ECE9E4; border-radius: 14px; box-shadow: 0 12px 30px rgba(60,40,20,.14); padding: 6px; display: flex; flex-direction: column; }
     .q-menu form { margin: 0; }
     .q-menu a, .q-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: .84rem; font-weight: 700; color: #2B2622; text-decoration: none; cursor: pointer; }
@@ -630,6 +635,15 @@ document.addEventListener('click', e => {
     const d = e.target.closest('details.q-more');
     closeQMenus(d);
 });
+// ეკრანის ბოლოსთან ახლოს მენიუ ზემოთ იხსნება, რომ არ დაიფაროს
+document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.classList.contains('q-more') || !d.open) return;
+    d.classList.remove('up');
+    const menu = d.querySelector('.q-menu');
+    const r = menu.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && d.getBoundingClientRect().top > r.height + 16) d.classList.add('up');
+}, true);
 
 function saveQSequence(input) {
     const id = input.dataset.tplId;
