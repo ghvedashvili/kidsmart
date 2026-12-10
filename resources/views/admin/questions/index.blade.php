@@ -129,7 +129,7 @@
     .topic-group-body > .q-row { border: 0; border-top: 1px solid #F1EEEA; border-radius: 0; box-shadow: none; }
     .topic-group-body > .q-row:hover { background: #FFFAF6; box-shadow: none; }
     .topic-group-body > .q-row:target { box-shadow: inset 4px 0 0 #E2590F; background: #FFF3EA; }
-    .q-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) 180px 120px 200px; grid-template-areas: "check main meta status actions"; gap: 6px 16px; align-items: center; }
+    .q-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) 210px 120px 200px; grid-template-areas: "check main meta status actions"; gap: 6px 16px; align-items: center; }
     .q-row.q-line { padding: 12px 16px; }
     .q-c-check { grid-area: check; align-self: start; margin-top: 2px; }
     .q-c-main { grid-area: main; min-width: 0; }
@@ -150,6 +150,7 @@
     .q-title { font-size: .8rem; margin-bottom: 2px; color: #6B625A; }
     .q-tag { font-size: .7rem; padding: 2px 8px; }
     .q-tag.qid { background: #EDEAE6; color: #4F473F; }
+    .q-tag.grade { background: #2B2622; color: #fff; }
     .q-tag.lvl-1 { background: #E8F7EE; color: #1E7A45; }
     .q-tag.lvl-2 { background: #FFF6DC; color: #8A5A00; }
     .q-tag.lvl-3 { background: #FDECEA; color: #B42318; }
@@ -409,7 +410,7 @@
                 <div class="q-line q-head" aria-hidden="true">
                     <span></span>
                     <span>კითხვა — ნიმუში</span>
-                    <span>ID · დონე · თემატიკა</span>
+                    <span>კლასი · ID · დონე · თემატიკა</span>
                     <span>სტატუსი</span>
                     <span>მოქმედება</span>
                 </div>

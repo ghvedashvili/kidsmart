@@ -38,11 +38,12 @@
         @endif
     </div>
     @unless($showGroups ?? true)
-    <div class="q-ctx">{{ $tpl->grade?->name }} · {{ $tpl->topic?->name }}</div>
+    <div class="q-ctx">📘 {{ $tpl->topic?->name }}</div>
     @endunless
 </div>
 
 <div class="q-c-meta">
+    <span class="q-tag grade" title="კლასი">{{ $tpl->grade?->name ?? '—' }}</span>
     <span class="q-tag qid" title="კითხვის ID — ძებნაში ჩაწერე #{{ $tpl->id }}">#{{ $tpl->id }}</span>
     @if($tpl->is_olympiad)
     <span class="q-tag oly">🏆 ოლიმპ.</span>
