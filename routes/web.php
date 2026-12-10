@@ -382,6 +382,7 @@ Route::middleware(['auth', 'admin', 'role.permission'])->group(function () {
     Route::get('/admin/questions/create',              [QuestionTemplateController::class, 'create'])->name('admin.questions.create');
     Route::get('/admin/questions/{question}/data',     [QuestionTemplateController::class, 'data'])->name('admin.questions.data');
     Route::get('/admin/questions/{question}/preview',  [QuestionTemplateController::class, 'preview'])->name('admin.questions.preview');
+    Route::get('/admin/questions/{question}/sample',   [QuestionTemplateController::class, 'sample'])->name('admin.questions.sample');
     Route::post('/admin/questions',                    [QuestionTemplateController::class, 'store'])->name('admin.questions.store');
     Route::post('/admin/questions/pdf',                [QuestionTemplateController::class, 'exportPdf'])->name('admin.questions.pdf');
     Route::match(['get', 'post'], '/admin/questions/export', [QuestionTemplateController::class, 'exportJson'])->name('admin.questions.export');

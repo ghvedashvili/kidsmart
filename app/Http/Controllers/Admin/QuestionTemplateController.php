@@ -50,13 +50,22 @@ class QuestionTemplateController extends Controller
             ->orderBy('question_templates.id', 'desc')
             ->select('question_templates.*');
 
+        $templates = $query->paginate(40);
+        // სიაში კითხვა ნამდვილი გენერატორით ჩანს (იგივე, რასაც ბავშვი იღებს) —
+        // ნედლი შაბლონი ({{EXPR}}, {{N1}}...) ადმინს არაფერს ეუბნება.
+        $fallbackTheme = Theme::first();
+        $samples = [];
+        foreach ($templates->getCollection() as $t) {
+            $samples[$t->id] = self::listSample($t, $fallbackTheme);
+        }
+
         return view('admin.questions.index', [
-            'templates'   => $query->paginate(40),
+            'templates'   => $templates,
+            'samples'     => $samples,
             'grades'      => Grade::orderBy('number')->get(),
             'topics'      => Topic::ordered()->get(), // თემები საერთოა ყველა კლასისთვის
             'themes'      => Theme::orderBy('name')->get(),
             'filters'     => $request->only('grade_id', 'topic_id', 'theme_id', 'difficulty', 'search'),
-            'themeVarMap' => $this->themeVarMap(),
             'showTrashed' => $showTrashed,
             // "ძველი სია" — bypasses group-card clustering entirely, every
             // template (grouped or not) renders as its own row like before
@@ -165,6 +174,47 @@ class QuestionTemplateController extends Controller
      * (the same one a child's test uses), not a JS re-implementation, so this can
      * never drift out of sync with what actually gets served.
      */
+    /** სპეციალური ტიპები — მათი question_text JSON-ია, სიაში მხოლოდ იარლიყი ჩანს */
+    private const SPECIAL_TYPE_LABELS = [
+        'pyramid'    => '🔺 პირამიდა',
+        'code'       => '🔐 კოდის ამოხსნა',
+        'crossword'  => '✏️ კროსვორდი',
+        'scale'      => '⚖️ სასწორი',
+        'data_table' => '📊 ცხრილი',
+    ];
+
+    /**
+     * ერთი ნიმუში კითხვების სიისთვის: ['text', 'answer'] ან ['special' => იარლიყი]
+     * ან ['error' => ...]. იგივე generate(), რასაც 👁 და ბავშვის ტესტი იყენებს.
+     */
+    public static function listSample(QuestionTemplate $t, ?Theme $fallbackTheme = null): array
+    {
+        $type = $t->question_type ?? 'multiple_choice';
+        if (isset(self::SPECIAL_TYPE_LABELS[$type])) {
+            $raw = trim((string) $t->template_text);
+            return [
+                'special' => self::SPECIAL_TYPE_LABELS[$type],
+                'text'    => ($raw !== '' && ! str_contains($raw, '{{')) ? $raw : null,
+            ];
+        }
+        try {
+            $data = $t->generate($t->theme ?? $fallbackTheme ?? Theme::first());
+        } catch (\Throwable $e) {
+            return ['error' => $e instanceof \App\Exceptions\QuestionGenerationException ? $e->getMessage() : 'გენერაცია ვერ მოხერხდა'];
+        }
+        $answer = $data['correct_answer'] ?? null;
+        return [
+            'text'   => (string) ($data['question_text'] ?? ''),
+            'answer' => is_scalar($answer) ? (string) $answer : null,
+        ];
+    }
+
+    /** ↺ სიაში — ერთი ახალი ნიმუში იმავე ფორმატით, რაც სიას აქვს */
+    public function sample(QuestionTemplate $question)
+    {
+        return response()->json(self::listSample($question));
+    }
+
     public function preview(QuestionTemplate $question)
     {
         try {
