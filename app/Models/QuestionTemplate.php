@@ -1128,6 +1128,9 @@ class QuestionTemplate extends Model
         if (! $operators) $operators = ['+'];
         $useParens   = (bool) ($auto['parens'] ?? false);
         $noNegSteps  = array_key_exists('no_negative_steps', $auto) ? (bool) $auto['no_negative_steps'] : true;
+        // შუალედური მნიშვნელობის ზედა ზღვარი: ფრჩხილის, ×÷ ჯაჭვის და +/- გზის ყოველი
+        // შუალედური შედეგი (საბოლოოს ჩათვლით) ამ რიცხვს არ უნდა აღემატებოდეს. null = ზღვრის გარეშე.
+        $maxStep     = (isset($auto['max_step']) && is_numeric($auto['max_step']) && (int) $auto['max_step'] > 0) ? (int) $auto['max_step'] : null;
         $mixBlank    = array_key_exists('mix_blank', $auto) ? (bool) $auto['mix_blank'] : true;
 
         // mix_blank's "sometimes hide an operand instead of the result" relies on
@@ -1194,18 +1197,18 @@ class QuestionTemplate extends Model
 
         $found = null;
         if ($accept) {
-            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 2000, $accept);
+            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 2000, $accept, $maxStep);
             if ($found === null && $noNegSteps) {
-                $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 2000, $accept);
+                $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 2000, $accept, $maxStep);
             }
         }
         $condsApplied = $found !== null && $accept !== null;
         if ($found === null) {
             // პირობების გარეშე (ან პირობები ამ დიაპაზონებით შეუძლებელია) — ძველი გზა
-            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 400);
+            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, $noNegSteps, 400, null, $maxStep);
         }
         if ($found === null && $noNegSteps) {
-            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 400);
+            $found = $this->attemptArithmetic($varConfigs, $varNames, $n, $operators, $useParens, false, 400, null, $maxStep);
         }
 
         if ($found !== null) {
@@ -1227,7 +1230,7 @@ class QuestionTemplate extends Model
         }
 
         $rightResult = $useRightExpr
-            ? $this->attemptRightArithmetic($rightConfigs, $rightNames, $correct, $noNegSteps, 200)
+            ? $this->attemptRightArithmetic($rightConfigs, $rightNames, $correct, $noNegSteps, 200, $maxStep)
             : null;
 
         // When $mixBlank is on, the hidden slot is always one of the operands
@@ -1310,7 +1313,7 @@ class QuestionTemplate extends Model
      * chosen combo a fair shot at succeeding on its own, so the actual distribution
      * of generated operators matches what was selected instead of what's "easiest".
      */
-    private function attemptArithmetic(array $varConfigs, array $varNames, int $n, array $operators, bool $useParens, bool $noNegSteps, int $maxAttempts, ?callable $accept = null): ?array
+    private function attemptArithmetic(array $varConfigs, array $varNames, int $n, array $operators, bool $useParens, bool $noNegSteps, int $maxAttempts, ?callable $accept = null, ?int $maxStep = null): ?array
     {
         $outerAttempts = min(10, $maxAttempts);
         $innerAttempts = max(1, intdiv($maxAttempts, $outerAttempts));
@@ -1348,6 +1351,7 @@ class QuestionTemplate extends Model
                 if ($evaluated === null) continue;
                 if ($evaluated['result'] <= 0 || floor($evaluated['result']) != $evaluated['result']) continue;
                 if ($noNegSteps && ! $evaluated['no_negative']) continue;
+                if ($maxStep !== null && $evaluated['peak'] > $maxStep) continue; // შუალედური მნიშვნელობის ზღვარი
                 if ($accept && ! $accept($values, (int) $evaluated['result'], $parenStart)) continue; // ადმინის პირობები (ANS/RES/N…)
 
                 return ['values' => $values, 'ops' => $opsChosen, 'paren' => $parenStart, 'correct' => (int) $evaluated['result']];
@@ -1370,7 +1374,7 @@ class QuestionTemplate extends Model
      * leaving the question unsolvable — same "never throw" precedent
      * generateAutoArithmetic()'s own left-chain '+'-fallback already sets.
      */
-    private function attemptRightArithmetic(array $rightConfigs, array $rightNames, int $target, bool $noNegSteps, int $maxAttempts): array
+    private function attemptRightArithmetic(array $rightConfigs, array $rightNames, int $target, bool $noNegSteps, int $maxAttempts, ?int $maxStep = null): array
     {
         $m = count($rightNames);
         $lastName = $rightNames[$m - 1];
@@ -1397,9 +1401,11 @@ class QuestionTemplate extends Model
             $values[$lastName] = $derived;
             $ops[] = $lastOp;
 
-            if ($noNegSteps) {
+            if ($noNegSteps || $maxStep !== null) {
                 $evaluated = $this->evalArithmeticSteps($rightNames, $values, $ops, null);
-                if ($evaluated === null || ! $evaluated['no_negative']) continue;
+                if ($evaluated === null) continue;
+                if ($noNegSteps && ! $evaluated['no_negative']) continue;
+                if ($maxStep !== null && $evaluated['peak'] > $maxStep) continue;
             }
 
             return ['values' => $values, 'ops' => $ops];
@@ -1467,6 +1473,8 @@ class QuestionTemplate extends Model
         // the outer +/- walk — ever produced a negative value a child would have had
         // to compute along the way, even if it's later cancelled out by what follows.
         $noNegative = true;
+        // ყველაზე დიდი შუალედური მნიშვნელობა (ფრჩხილი, ×÷ ჯაჭვი, +/- გზა, საბოლოო შედეგი)
+        $peak = -INF;
 
         if ($parenStart !== null) {
             $a = $terms[$parenStart];
@@ -1474,6 +1482,7 @@ class QuestionTemplate extends Model
             $combined = $this->applyArithmeticOp($a['val'], $b['op'], $b['val']);
             if ($combined === null) return null;
             if ($combined < 0) $noNegative = false;
+            $peak = max($peak, $combined);
             array_splice($terms, $parenStart, 2, [['val' => $combined, 'op' => $a['op']]]);
         }
 
@@ -1484,6 +1493,7 @@ class QuestionTemplate extends Model
                 $combined = $this->applyArithmeticOp($prev['val'], $t['op'], $t['val']);
                 if ($combined === null) return null;
                 if ($combined < 0) $noNegative = false;
+                $peak = max($peak, $combined);
                 $reduced[] = ['val' => $combined, 'op' => $prev['op']];
             } else {
                 $reduced[] = $t;
@@ -1496,9 +1506,11 @@ class QuestionTemplate extends Model
             $running = $this->applyArithmeticOp($running, $reduced[$i]['op'], $reduced[$i]['val']);
             if ($running === null) return null;
             if ($running < 0) $noNegative = false;
+            $peak = max($peak, $running);
         }
+        $peak = max($peak, $running);
 
-        return ['result' => $running, 'no_negative' => $noNegative];
+        return ['result' => $running, 'no_negative' => $noNegative, 'peak' => $peak];
     }
 
     private function applyArithmeticOp(float $a, string $op, float $b): ?float
