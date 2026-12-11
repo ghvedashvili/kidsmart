@@ -16,7 +16,8 @@ use App\Models\Topic;
  *
  * ამ ეტაპზე მხარდაჭერილია მხოლოდ question_type = multiple_choice
  * (answer_type: numeric | numeric_input | text).
- */
+ */
+
 require_once __DIR__ . '/../Support/ks_math.php';
 
 class TemplateImportService
@@ -151,7 +152,10 @@ class TemplateImportService
         // რიცხვით ფორმულაში {{N1}} → N1; ტექსტურ პასუხში {{…}} რჩება (მაგ. "{{P}} და {{P}}")
         $formula = $answerTypeRaw === 'text' ? $rawFormula : trim(preg_replace('/\{\{\s*(\w+)\s*\}\}/', '$1', $rawFormula));
         if ($text === '') $errors[] = 'კითხვის ტექსტი (template_text) ცარიელია.';
-        if ($formula === '') $errors[] = 'სწორი პასუხის ფორმულა (correct_formula) ცარიელია.';
+        // ავტომატურ კონსტრუქტორში პასუხი გამოსახულებიდან ითვლება — ფორმულა აქ არ გამოიყენება
+        $autoIn = is_array($q['auto'] ?? null) ? $q['auto'] : null;
+        $autoOn = $autoIn !== null && (bool) ($autoIn['enabled'] ?? true);
+        if ($formula === '' && ! $autoOn) $errors[] = 'სწორი პასუხის ფორმულა (correct_formula) ცარიელია.';
 
         // ── ცვლადები → num_config ──
         $vars = is_array($q['variables'] ?? null) ? $q['variables'] : [];
@@ -201,6 +205,31 @@ class TemplateImportService
         }
         if (! empty($q['unique'])) $numConfig['_unique'] = true;
 
+        // ── ავტომატური კონსტრუქტორი (num_config._auto) — ექსპორტის "auto" ბრუნდება უცვლელად ──
+        if ($autoIn !== null) {
+            $opMap = ['*' => '×', 'x' => '×', '/' => '÷', ':' => '÷', '−' => '-'];
+            $ops = [];
+            foreach ((array) ($autoIn['operators'] ?? ['+']) as $o) {
+                $o = $opMap[(string) $o] ?? (string) $o;
+                if (in_array($o, ['+', '-', '×', '÷'], true) && ! in_array($o, $ops, true)) $ops[] = $o;
+            }
+            if (! $ops) $errors[] = 'auto.operators: მიუთითე ერთი ან მეტი მოქმედება: "+", "-", "×", "÷".';
+            $auto = [
+                'enabled'           => $autoOn,
+                'operators'         => $ops ?: ['+'],
+                'parens'            => (bool) ($autoIn['parens'] ?? false),
+                'no_negative_steps' => (bool) ($autoIn['no_negative_steps'] ?? true),
+                'mix_blank'         => (bool) ($autoIn['mix_blank'] ?? true),
+            ];
+            if (isset($autoIn['max_step']) && is_numeric($autoIn['max_step']) && (int) $autoIn['max_step'] > 0) {
+                $auto['max_step'] = (int) $autoIn['max_step'];
+            }
+            $numConfig['_auto'] = $auto;
+            $leftVars = array_filter($randomVars, fn ($v) => ! preg_match('/^R\d+$/', $v));
+            if ($autoOn && count($leftVars) < 2) $errors[] = 'ავტომატურ კონსტრუქტორს მინიმუმ 2 ცვლადი სჭირდება (N1, N2, …).';
+            if ($autoOn && $formula === '') $formula = implode('+', $leftVars);
+        }
+
         // N1 და N12 — ერთი მეორის ნაწილია, ფორმულაში ჩანაცვლება აირევა
         $names = array_keys(array_filter($numConfig, 'is_array'));
         foreach ($names as $a) foreach ($names as $b) {
@@ -216,6 +245,8 @@ class TemplateImportService
         $usedThemeVars = [];
         foreach ($placeholders as $ph) {
             if (isset($numConfig[$ph])) continue;
+            if ($autoOn && $ph === 'EXPR') continue; // ავტოკონსტრუქტორის გამოსახულება
+            if ($ph === 'EXPR') { $errors[] = 'ტექსტში {{EXPR}} მხოლოდ ავტომატურ კონსტრუქტორში მუშაობს, JSON-ს კი "auto" აკლია (ძველი ექსპორტია?). ხელახლა გააკეთე ექსპორტი ან კითხვა ფორმაში შეცვალე.'; continue; }
             if (isset($themeMap[$ph])) { $usedThemeVars[] = $ph; continue; }
             $errors[] = $theme
                 ? "ტექსტში {{{$ph}}} არც კითხვის ცვლადია და არც თემატიკა „{$theme->name}“-ის ცვლადი."
@@ -310,7 +341,8 @@ class TemplateImportService
 
         // ── გამოუყენებელი ცვლადები ──
         $formulaTokens = array_unique($fm[0]);
-        foreach ($randomVars as $rv) {
+        // ავტოკონსტრუქტორში ცვლადები {{EXPR}}-ით ჩანს და პასუხიც გამოსახულებიდან ითვლება
+        foreach ($autoOn ? [] : $randomVars as $rv) {
             $inText = in_array($rv, $placeholders, true);
             $inFormula = in_array($rv, $formulaTokens, true) || $this->usedInDerived($rv, $numConfig);
             if (! $inText && ! $inFormula) $warnings[] = "ცვლადი {$rv} არსად გამოიყენება.";
