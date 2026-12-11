@@ -462,6 +462,8 @@ class QuestionTemplateController extends Controller
                 $vars = array_filter($nc, fn ($v, $k) => is_array($v) && ! str_starts_with((string) $k, '_'), ARRAY_FILTER_USE_BOTH);
                 $q['variables'] = $vars ?: new \stdClass();
                 if (! empty($nc['_unique'])) $q['unique'] = true;
+                // ავტომატური კონსტრუქტორის პარამეტრები (მოქმედებები, ფრჩხილები, დამალვა, ზღვარი) — იმპორტი მათ აღადგენს
+                if (! empty($nc['_auto']) && is_array($nc['_auto'])) $q['auto'] = $nc['_auto'];
                 if ($t->distractors) $q['distractors'] = $t->distractors;
                 if ($t->conditions) $q['conditions'] = $t->conditions;
             } else {
@@ -481,7 +483,7 @@ class QuestionTemplateController extends Controller
             'source'      => 'KidSmart',
             'exported_at' => now()->format('Y-m-d H:i'),
             'count'       => $questions->count(),
-            'info'        => 'კითხვები იმპორტის ფორმატშია. "id"-იანი კითხვა იმპორტისას არსებულს ჩაანაცვლებს (დახვეწა); ახალ/მსგავს კითხვას "id" არ უნდა ჰქონდეს. "example" და "is_active" მხოლოდ საცნობაროა — იმპორტი მათ არ იყენებს.',
+            'info'        => 'კითხვები იმპორტის ფორმატშია. "id"-იანი კითხვა იმპორტისას არსებულს ჩაანაცვლებს (დახვეწა); ახალ/მსგავს კითხვას "id" არ უნდა ჰქონდეს. "example" და "is_active" მხოლოდ საცნობაროა — იმპორტი მათ არ იყენებს. "auto" — ავტომატური კონსტრუქტორის პარამეტრები; იმპორტი მათ ინახავს.',
             'questions'   => $questions,
         ];
 
