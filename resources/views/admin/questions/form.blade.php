@@ -664,6 +664,13 @@
                                     {{ !array_key_exists('no_negative_steps', $autoCfg) || $autoCfg['no_negative_steps'] ? 'checked' : '' }}>
                                 არ დავუშვათ უარყოფითი შუალედური მნიშვნელობა (მიმდევრობით ანგარიშისას)
                             </label>
+                            <label style="display:flex;align-items:center;gap:7px;font-size:0.74rem;font-weight:700;color:#374151;margin-bottom:10px;flex-wrap:wrap;">
+                                შუალედური მნიშვნელობა არ აღემატებოდეს:
+                                <input type="number" min="1" step="1" id="autoMaxStep" class="pyr-inp" style="width:90px;"
+                                    value="{{ $autoCfg['max_step'] ?? '' }}" placeholder="მაგ. 20"
+                                    oninput="syncAll();previewDebounce();">
+                                <span style="font-size:0.62rem;color:#8A8078;font-weight:600;">ცარიელი = შეზღუდვის გარეშე. მოქმედებს ფრჩხილის, ×/÷-ის და მიმდევრობით ანგარიშის ყოველ ნაბიჯზე, საბოლოო შედეგის ჩათვლით.</span>
+                            </label>
                             <label style="display:flex;align-items:center;gap:7px;font-size:0.74rem;font-weight:700;color:#374151;cursor:pointer;margin-bottom:10px;">
                                 <input type="checkbox" id="autoMixBlank" onchange="syncAll();previewDebounce();"
                                     {{ (!array_key_exists('mix_blank', $autoCfg) || $autoCfg['mix_blank'] || $autoRightCount >= 2) ? 'checked' : '' }}
@@ -2827,6 +2834,8 @@ function syncAll() {
             no_negative_steps: document.getElementById('autoNoNegSteps').checked,
             mix_blank: document.getElementById('autoMixBlank').checked,
         };
+        const _maxStep = parseInt(document.getElementById('autoMaxStep').value, 10);
+        if (_maxStep > 0) ncObj['_auto'].max_step = _maxStep;
         applyAutoPreviewText(ncObj, ncObj['_auto']);
     }
     document.getElementById('numConfigJson').value = JSON.stringify(ncObj);
@@ -3393,12 +3402,15 @@ function evalArithmeticStepsJs(names, numVars, chosenOps, parenStart) {
     // outer +/- walk — ever produced a negative value a child would have had to
     // compute along the way, even if it's later cancelled out by what follows.
     let noNegative = true;
+    // ყველაზე დიდი შუალედური მნიშვნელობა (mirrors QuestionTemplate::evalArithmeticSteps())
+    let peak = -Infinity;
 
     if (parenStart !== null) {
         const a = terms[parenStart], b = terms[parenStart + 1];
         const combined = applyOp(a.val, b.op, b.val);
         if (combined === null) return null;
         if (combined < 0) noNegative = false;
+        peak = Math.max(peak, combined);
         terms.splice(parenStart, 2, { val: combined, op: a.op });
     }
 
@@ -3409,6 +3421,7 @@ function evalArithmeticStepsJs(names, numVars, chosenOps, parenStart) {
             const combined = applyOp(prev.val, t.op, t.val);
             if (combined === null) return null;
             if (combined < 0) noNegative = false;
+            peak = Math.max(peak, combined);
             reduced.push({ val: combined, op: prev.op });
         } else {
             reduced.push(t);
@@ -3421,8 +3434,10 @@ function evalArithmeticStepsJs(names, numVars, chosenOps, parenStart) {
         running = applyOp(running, reduced[i].op, reduced[i].val);
         if (running === null) return null;
         if (running < 0) noNegative = false;
+        peak = Math.max(peak, running);
     }
-    return { result: running, noNegative };
+    peak = Math.max(peak, running);
+    return { result: running, noNegative, peak };
 }
 
 // Mirrors QuestionTemplate::attemptArithmetic() — picks an operator combo (and paren
@@ -3434,7 +3449,7 @@ function evalArithmeticStepsJs(names, numVars, chosenOps, parenStart) {
 // statistically easier (e.g. '+', always a valid positive result) win the "first
 // success" race far more often than a harder one (e.g. '-'), skewing the output even
 // when both are equally selected. Returns null if nothing qualified within maxAttempts.
-function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts, accept) {
+function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts, accept, maxStep = null) {
     const names = ncRows.filter(r => r.name && !/^R\d+$/.test(r.name)).map(r => r.name);
     const n = names.length;
     if (n < 2) return null;
@@ -3461,6 +3476,7 @@ function attemptArithmeticJs(operators, useParens, noNegSteps, maxAttempts, acce
             if (!evaluated) continue;
             if (evaluated.result <= 0 || Math.floor(evaluated.result) !== evaluated.result) continue;
             if (noNegSteps && !evaluated.noNegative) continue;
+            if (maxStep !== null && evaluated.peak > maxStep) continue; // შუალედური მნიშვნელობის ზღვარი
             let condBlank;
             if (accept) { condBlank = accept(names, numVars, evaluated.result, parenStart); if (condBlank === false) continue; }
 
@@ -3495,7 +3511,7 @@ function rollRightLeadingTermsJs(rightRows, m, forcePlus) {
 // Mirrors QuestionTemplate::attemptRightArithmetic() exactly — see its
 // docblock for why the right side is always a +/- chain with its last term
 // algebraically derived, and why this never returns null.
-function attemptRightArithmeticJs(rightRows, target, noNegSteps, maxAttempts) {
+function attemptRightArithmeticJs(rightRows, target, noNegSteps, maxAttempts, maxStep = null) {
     const m = rightRows.length;
     const lastRow = rightRows[m - 1];
     const lastMin = +lastRow.min || 1, lastMax = +lastRow.max || 9, lastStep = Math.max(1, +lastRow.step || 1);
@@ -3514,9 +3530,11 @@ function attemptRightArithmeticJs(rightRows, target, noNegSteps, maxAttempts) {
         values[lastRow.name] = derived;
         ops.push(lastOp);
 
-        if (noNegSteps) {
+        if (noNegSteps || maxStep !== null) {
             const evaluated = evalArithmeticStepsJs(names, values, ops, null);
-            if (!evaluated || !evaluated.noNegative) continue;
+            if (!evaluated) continue;
+            if (noNegSteps && !evaluated.noNegative) continue;
+            if (maxStep !== null && evaluated.peak > maxStep) continue;
         }
 
         return { values, ops, names };
@@ -3537,6 +3555,8 @@ function genPreviewAuto() {
     const operators = ops.length ? ops : ['+'];
     const useParens = document.getElementById('autoParens').checked;
     const noNegSteps = document.getElementById('autoNoNegSteps').checked;
+    const _ms = parseInt(document.getElementById('autoMaxStep').value, 10);
+    const maxStep = _ms > 0 ? _ms : null;
     if (!ncRows.filter(r => r.name && !/^R\d+$/.test(r.name)).length) { clearPreview(); return; }
 
     // mix_blank's "sometimes hide an operand instead of the result" relies on
@@ -3577,13 +3597,13 @@ function genPreviewAuto() {
     } : null;
     let found = null;
     if (accept) {
-        found = attemptArithmeticJs(operators, useParens, noNegSteps, 2000, accept);
-        if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 2000, accept);
+        found = attemptArithmeticJs(operators, useParens, noNegSteps, 2000, accept, maxStep);
+        if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 2000, accept, maxStep);
     }
     const condsApplied = !!found;
     const condsFailed = !!accept && !found;
-    if (!found) found = attemptArithmeticJs(operators, useParens, noNegSteps, 400);
-    if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 400);
+    if (!found) found = attemptArithmeticJs(operators, useParens, noNegSteps, 400, null, maxStep);
+    if (!found && noNegSteps) found = attemptArithmeticJs(operators, useParens, false, 400, null, maxStep);
 
     let correct, chosenOps, parenStart, numVars, names;
     if (found) {
@@ -3619,7 +3639,7 @@ function genPreviewAuto() {
 
     let rightResult = null, rightDisplay = '';
     if (useRightExpr && blankPos !== null) {
-        rightResult = attemptRightArithmeticJs(rightRows, correct, noNegSteps, 200);
+        rightResult = attemptRightArithmeticJs(rightRows, correct, noNegSteps, 200, maxStep);
         rightResult.names.forEach((name, i) => {
             rightDisplay += rightResult.values[name];
             if (i < rightResult.names.length - 1) rightDisplay += ' ' + rightResult.ops[i] + ' ';
@@ -4178,6 +4198,7 @@ function loadIntoForm(data) {
             document.getElementById('autoOpDiv').checked   = aops.includes('÷');
             document.getElementById('autoNoNegSteps').checked = !array_key_exists_js('no_negative_steps', autoCfg) || !!autoCfg.no_negative_steps;
             document.getElementById('autoMixBlank').checked   = !array_key_exists_js('mix_blank', autoCfg) || !!autoCfg.mix_blank;
+            document.getElementById('autoMaxStep').value      = autoCfg.max_step ? autoCfg.max_step : '';
         } else {
             autoEl.checked = false;
         }
